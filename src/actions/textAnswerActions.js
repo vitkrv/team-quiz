@@ -1,6 +1,6 @@
 import { createHistoryItem } from './gameActions';
-import { appendHistory, runRoomTransaction, updateRoomInTransaction } from './gameStorage';
-import { bulkTextAnswerBlockReason, textAssessmentDecision, validSignedTextPoints, moveTextAnswer, normalizeTextAnswer, projectTextAnswerScore, textAnswerBlockReason } from '../utils/textAnswerPolicy';
+import { appendHistory, runRoomTransaction, textAnswerTimesRef, updateRoomInTransaction } from './gameStorage';
+import { bulkTextAnswerBlockReason, textAssessmentDecision, validSignedTextPoints, moveTextAnswer, normalizeTextAnswer, pickNextTextAnswerPlayer, projectTextAnswerScore, textAnswerBlockReason } from '../utils/textAnswerPolicy';
 import { FieldPath } from 'firebase/firestore';
 
 export async function saveTextAnswerVisibility(roomRef, sessionId, actorId, revision, showAnswers) {
@@ -26,11 +26,13 @@ export async function saveTextAssessment(roomRef, sessionId, actorId, revision, 
 }
 
 export async function revealTextAssessments(roomRef, sessionId, actor, revision, t) {
+    const draw = Math.random();
     return runRoomTransaction(roomRef, async (transaction, room) => {
         if (bulkTextAnswerBlockReason(room, sessionId, actor.id, revision)) return 'stale';
         const round = room.textAnswerRound;
         const update = { textAnswerRound: { ...round, phase: 'complete', reviewIndex: round.playerIds.length,
             scoreDeltas: { ...round.draftPoints } }, answerRevealed: true,
+            currentTurn: pickNextTextAnswerPlayer(round.playerIds, round.draftPoints, room.currentTurn, draw),
             [`questionStates.${round.questionId}`]: 'done', mediaPlayback: null, history: [] };
         round.playerIds.forEach((playerId, index) => {
             const delta = round.draftPoints[playerId];
@@ -55,13 +57,18 @@ export async function revealTextAssessments(roomRef, sessionId, actor, revision,
     });
 }
 
-export async function submitTextAnswer(roomRef, sessionId, actorId, value) {
+export async function submitTextAnswer(roomRef, sessionId, actorId, value, elapsedMs) {
     const answer = normalizeTextAnswer(value);
     if (answer === null) throw new Error('Invalid answer');
+    if (elapsedMs !== undefined && (!Number.isSafeInteger(elapsedMs) || elapsedMs < 0)) throw new Error('Invalid answer time');
     return runRoomTransaction(roomRef, async (transaction, room) => {
         if (textAnswerBlockReason(room, sessionId, actorId, 'submit')) return 'stale';
-        if (room.textAnswerRound.answers[actorId] === answer) return 'saved';
-        transaction.update(roomRef, new FieldPath('textAnswerRound', 'answers', actorId), answer);
+        if (room.textAnswerRound.answers[actorId] !== answer) {
+            transaction.update(roomRef, new FieldPath('textAnswerRound', 'answers', actorId), answer);
+        }
+        if (elapsedMs !== undefined) {
+            transaction.set(textAnswerTimesRef(roomRef, sessionId), { elapsedMs: { [actorId]: elapsedMs } }, { merge: true });
+        }
         return 'saved';
     });
 }
@@ -94,6 +101,7 @@ export async function revealTextAnswer(roomRef, sessionId, actorId, reviewIndex,
 }
 
 export async function judgeTextAnswer(roomRef, sessionId, actor, reviewIndex, decision, amount, t, expectedPlayerId) {
+    const draw = Math.random();
     return runRoomTransaction(roomRef, async (transaction, room) => {
         if (textAnswerBlockReason(room, sessionId, actor.id, 'judge', reviewIndex)) return 'stale';
         const round = room.textAnswerRound;
@@ -103,10 +111,11 @@ export async function judgeTextAnswer(roomRef, sessionId, actor, reviewIndex, de
         if (!score) throw new Error('Invalid points');
         const type = { accept: 'text_answer_accepted', deny: 'text_answer_denied', skip: 'text_answer_skipped' }[decision];
         const complete = reviewIndex + 1 === round.playerIds.length;
+        const scoreDeltas = { ...round.scoreDeltas, [playerId]: score.delta };
         const playerName = room.players[playerId].name;
         const update = {
             textAnswerRound: { ...round, phase: complete ? 'complete' : 'reviewing',
-                scoreDeltas: { ...round.scoreDeltas, [playerId]: score.delta },
+                scoreDeltas,
                 reviewIndex: reviewIndex + 1, answerVisible: !complete },
             [`players.${playerId}.score`]: score.nextScore,
             history: [createHistoryItem({ id: `text_${sessionId}_${reviewIndex}`, type,
@@ -114,7 +123,12 @@ export async function judgeTextAnswer(roomRef, sessionId, actor, reviewIndex, de
                 details: { sessionId, playerId, playerName, questionId: round.questionId, reviewIndex,
                     amount: decision === 'skip' ? 0 : Number(amount), points: score.delta, ...score } })]
         };
-        if (complete) Object.assign(update, { answerRevealed: true, [`questionStates.${round.questionId}`]: 'done', mediaPlayback: null });
+        if (complete) Object.assign(update, {
+            answerRevealed: true,
+            currentTurn: pickNextTextAnswerPlayer(round.playerIds, scoreDeltas, room.currentTurn, draw),
+            [`questionStates.${round.questionId}`]: 'done',
+            mediaPlayback: null
+        });
         await updateRoomInTransaction(transaction, roomRef, room, update);
         return 'judged';
     });

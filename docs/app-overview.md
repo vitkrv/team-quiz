@@ -27,10 +27,11 @@ for this question and survives refresh; new questions use the default order.
 Authors can enable this option on an individual question in either editor mode.
 It replaces Buzz and is mutually exclusive with Surprise. Contestants send
 1–40 Unicode code points, with surrounding whitespace trimmed and no line breaks;
-sending again replaces their saved answer. The host sees submitted names/count,
+sending again replaces their saved answer and elapsed time. The host sees submitted names,
+count, and time from question appearance to each latest Send,
 then ends answering to freeze submissions. While answers are missing this requires
 a two-second hold; once everyone has submitted, Review answers takes one click.
-There is no timer or automatic closure.
+There is no answer deadline or automatic closure. Refresh starts a new local clock.
 The host clicks Reveal answers once to show the first answer, then each judgment
 automatically shows the next player's answer. Once Answering ends,
 contestants and spectators see no question text or question media; the host keeps
@@ -39,9 +40,11 @@ contestants and spectators and appears above question content for the host.
 During review, the host also sees a table immediately below the current-player
 answer section with every contestant's avatar, name, and frozen answer in review
 order. It appears before the initial Reveal answers click, includes missing and
-already judged answers, and remains until Continue/Finish. It uses existing
-room data without additional Firestore reads; contestants and spectators do not
-see this overview.
+already judged answers, and remains until Continue/Finish. The host tables in
+both assessment modes use a separate host-only listener for submission times.
+Revealing the official answer randomly assigns the next pick among contestants
+who earned positive points on that question. With no positive award, the current
+picker keeps the turn.
 The table combines avatar and name in the Player column and shows each judged
 answer's points change in a separate column: green for positive, red for negative,
 and gray for zero. Unjudged or unavailable deltas display a dash. Results survive

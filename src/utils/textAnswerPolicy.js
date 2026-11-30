@@ -12,6 +12,11 @@ export const validSignedTextPoints = (value) => /^-?\d+$/.test(String(value)) &&
 export const textAssessmentDecision = (delta) => delta > 0 ? 'accept' : delta < 0 ? 'deny' : 'skip';
 export const textAssessmentShortcut = (correct, points, competitive) => correct ? points : competitive ? -points : 0;
 
+export function pickNextTextAnswerPlayer(playerIds, scoreDeltas, currentTurn, draw) {
+    const eligible = playerIds.filter((uid) => scoreDeltas[uid] > 0);
+    return eligible.length ? eligible[Math.floor(draw * eligible.length)] : currentTurn;
+}
+
 export function bulkTextAnswerBlockReason(room, sessionId, actorId, revision) {
     const round = room?.textAnswerRound;
     return !room || room.status !== 'playing' || room.answerRevealed || !round?.assessAllAtOnce

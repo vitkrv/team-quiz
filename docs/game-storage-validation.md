@@ -28,12 +28,22 @@ must preserve it and record their own. Reload host clients for consistent result
 Storage checks cover positive/negative/zero deltas, participant and spectator
 reads, refresh persistence, and rejection of forged results.
 
+The same suite covers the random next picker and the host-only timing document,
+including simultaneous submissions, identical resends, closure races, and cleanup
+on Continue and Finish for both room formats. The client-performance script checks
+visibility-triggered timing, refresh, and host-only rendering in bulk results.
+
 Browser acceptance uses the actual editor/game components with isolated local
 Emulator identities: host, at least two contestants and a spectator; English and
 Ukrainian; desktop and mobile. Check both editor modes and modal focus, text/media
 questions, Send/update/error states, the two-second hold and its cancellation,
 first-answer Reveal answers gating, automatic subsequent answers, “Nothing”, custom amounts and per-player resets, all
 judgments, final reveal/Continue, refresh/reconnect, plus ordinary Buzz and Surprise.
+In both assessment modes, send and replace an answer, refresh a contestant and
+send again, and refresh the host during review. Verify that only the host sees
+the latest duration in both languages, including when bulk answer text is shared.
+Verify the selection indicator changes at the official reveal only to a positive
+scorer, or stays on the current picker when every award is zero or negative.
 Report browser observations separately from deterministic/Emulator results;
 production sign-in, external media and physical-device behavior require separate checks.
 

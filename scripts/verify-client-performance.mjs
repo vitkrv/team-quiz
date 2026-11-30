@@ -258,6 +258,41 @@ await check('bulk assessments: flush before reveal, invalid drafts, delayed snap
         assert.equal(render().showAnswers, true);
     } finally { h.dispose(); delete globalThis.__bulkAssessmentTest; }
 });
+await check('text answer clock: visibility, resend, reduced motion and fresh mount', async () => {
+    const { default: useClock } = await bundleHook('src/hooks/useTextAnswerClock.js', {
+        react: 'export const useLayoutEffect = (...args) => globalThis.__textClock.react.useLayoutEffect(...args); export const useRef = (...args) => globalThis.__textClock.react.useRef(...args);'
+    });
+    const clock = hookHarness();
+    globalThis.__textClock = clock;
+    try {
+        const reducedMotion = Object.assign(new EventTarget(), { matches: false });
+        clock.globals.window.matchMedia = () => reducedMotion;
+        clock.globals.document.hidden = true;
+        const origin = clock.render(() => useClock(true, false));
+        clock.advance(1000);
+        clock.render(() => useClock(true, true));
+        assert.equal(origin.current, null);
+        clock.globals.document.hidden = false;
+        clock.globals.document.dispatchEvent(new Event('visibilitychange'));
+        assert.equal(origin.current, clock.now());
+        clock.advance(2500);
+        assert.equal(clock.now() - origin.current, 2500);
+        clock.render(() => useClock(true, false));
+        clock.render(() => useClock(true, true));
+        clock.advance(500);
+        assert.equal(clock.now() - origin.current, 3000);
+    } finally { clock.dispose(); }
+
+    const refreshed = hookHarness();
+    globalThis.__textClock = refreshed;
+    try {
+        refreshed.globals.window.matchMedia = () => Object.assign(new EventTarget(), { matches: true });
+        refreshed.advance(7000);
+        const origin = refreshed.render(() => useClock(true, false));
+        refreshed.advance(200);
+        assert.equal(refreshed.now() - origin.current, 200);
+    } finally { refreshed.dispose(); delete globalThis.__textClock; }
+});
 await check('bulk results: participant answer visibility, host access and review placeholder', async () => {
     globalThis.__bulkJsx = jsxRuntime;
     try {
@@ -268,13 +303,16 @@ await check('bulk results: participant answer visibility, host access and review
         const room = { players: { a: { name: 'Alice' } }, textAnswerRound: {
             phase: 'complete', playerIds: ['a'], answers: { a: 'Unique submitted text' }, scoreDeltas: { a: 300 }, showAnswers: false
         } };
-        const render = (isHost) => renderToStaticMarkup(jsxRuntime.jsx(Review, { room, question: {}, isHost,
-            assessment: {}, t: (key) => key }));
+        const render = (isHost, language = 'en') => renderToStaticMarkup(jsxRuntime.jsx(Review, { room, question: {}, isHost,
+            answerTimes: { a: 1550 }, language, assessment: {}, t: (key, params) => params?.seconds ? `${key}:${params.seconds}` : key }));
         assert.ok(!render(false).includes('Unique submitted text'));
         assert.ok(render(false).includes('Alice')); assert.ok(render(false).includes('+300'));
         assert.ok(render(true).includes('Unique submitted text'));
+        assert.ok(render(true).includes('textAnswerElapsed:1.6'));
+        assert.ok(render(true, 'uk').includes('textAnswerElapsed:1,6'));
         room.textAnswerRound.showAnswers = true;
         assert.ok(render(false).includes('Unique submitted text'));
+        assert.ok(!render(false).includes('textAnswerElapsed'));
         delete room.textAnswerRound.showAnswers;
         assert.ok(render(false).includes('Unique submitted text')); // Older bulk rounds default to visible.
         room.textAnswerRound.phase = 'reviewing';

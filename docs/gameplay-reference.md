@@ -64,7 +64,7 @@ Selection turns follow these rules:
 | Game start | Random contestant |
 | Correct ordinary answer | Contestant who answered correctly |
 | Incorrect ordinary answer | Unchanged |
-| Text-answer judgments | Unchanged, regardless of judgment order or accepted players |
+| Text-answer question completed | Random contestant who earned positive points on the question. Unchanged if nobody earned positive points. |
 | Skip/reveal without awarding points | Unchanged |
 | Judged surprise answer, correct or incorrect | Assigned surprise answerer |
 | Host RPS completion | Unchanged |
@@ -147,8 +147,14 @@ Typing is local; each successful send replaces only that player's previous saved
 answer. Saved feedback follows server acknowledgment. Offline/failed submissions
 show an error for retry; unsent drafts need not survive refresh.
 
-The host panel shows the count and names of submitted contestants without their
-text. While answers are missing, End answering requires a two-second hold to close
+The host panel shows the count, names, and elapsed submission times without the
+answer text. The clock starts on each contestant's device when the question first
+appears. A refresh starts a new clock. Each successful Send saves the time at
+which Send was pressed, including resubmissions with identical text. The host sees
+seconds to one decimal place beside each timed submission during answering and review.
+Timings are client-reported and stored in a separate host-readable document.
+Older untimed answers and missing submissions have no displayed duration.
+While answers are missing, End answering requires a two-second hold to close
 the phase. Releasing early or losing focus cancels the hold. Once all rostered
 contestants have a saved answer, it becomes a single-click Review answers button.
 The phase never closes automatically. Only submissions committed before
@@ -168,8 +174,8 @@ Immediately below that section, only the host sees a table of all rostered
 contestants' avatars, names, and frozen answers in review order. The table appears
 as soon as review starts, before the initial Reveal answers click, and retains
 already judged and missing answers until Continue/Finish. It uses the existing
-room snapshot without additional Firestore reads, queries, or listeners. This is
-UI-only visibility; submitted answers remain shared room data.
+room snapshot for answer text and a separate host-only listener for timings.
+The submitted answer text remains shared room data.
 Each judgment also saves its points delta in the shared text-answer round,
 atomically with scoring and history. The host-only overview combines avatars and
 names in the Player column and shows signed deltas in a Points change column:
@@ -197,12 +203,14 @@ unsaved adjustments reset on refresh. Score overflow is rejected. Each judgment
 advances to the next visible answer without another reveal click. There is no
 whole-question Skip/Reveal during this flow. The final judgment marks the question
 done and reveals its official answer, then normal Continue returns to the board or
-round standings. Selection turn remains unchanged.
+round standings. At the official reveal, each contestant who received a positive
+points delta has an equal chance to receive the next selection turn. If nobody
+received positive points, the current picker keeps the turn.
 
 Question media continues during submissions and pauses for review. Judgments,
 scores, history and recap commit atomically once. History omits submitted text;
 nonzero changes support score reversal without undoing judgments/statistics. Continue
-and explicit Finish clear the submitted text. Existing unflagged questions retain
+and explicit Finish clear the submitted text and timings. Existing unflagged questions retain
 their Buzz behavior and existing rooms need no migration.
 
 
@@ -230,7 +238,8 @@ the review table, enabled by default for each question, controls whether submitt
 answers appear in participant/spectator results. When unchecked, they see names
 and points only; the host keeps all answers. The choice saves during review,
 survives refresh, and locks on reveal. Missing submissions
-show “Nothing”; untouched zero rows may be revealed. Selection turn stays unchanged.
+show “Nothing”; untouched zero rows may be revealed. The reveal uses the same
+random selection rule as sequential assessment. Only the host table shows timings.
 
 The final value determines statistics: positive means correct, negative means
 incorrect, and zero is neutral (including standard-mode Cross). Check/Cross do not

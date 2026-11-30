@@ -1,11 +1,12 @@
 import { Check, Minus, Plus, X } from 'lucide-react';
 import { textAssessmentShortcut, validSignedTextPoints } from '../utils/textAnswerPolicy';
 import { getRoundPointStep } from '../utils/packRounds';
+import TextAnswerTime from './TextAnswerTime';
 
 const color = (value) => Number(value) > 0 ? 'text-green-400' : Number(value) < 0 ? 'text-red-400' : 'text-gray-400';
 const button = 'flex min-h-11 min-w-11 items-center justify-center rounded-lg bg-slate-700 focus-visible:ring-2 focus-visible:ring-blue-300 disabled:opacity-40';
 
-export default function BulkTextAnswerReview({ room, question, isHost, controls, t, assessment }) {
+export default function BulkTextAnswerReview({ room, question, isHost, controls, answerTimes, language, t, assessment }) {
     const round = room.textAnswerRound;
     const complete = round.phase === 'complete';
     const showAnswers = isHost || round.showAnswers !== false;
@@ -37,7 +38,11 @@ export default function BulkTextAnswerReview({ room, question, isHost, controls,
                 const valid = validSignedTextPoints(amount);
                 return <tr key={uid}>
                     <th scope="row" className={`${complete ? 'max-w-48 [overflow-wrap:anywhere] px-2 py-1.5' : 'break-words p-2'} font-semibold`}><span aria-hidden="true">{room.players[uid]?.avatar} </span>{name}</th>
-                    {showAnswers && <td className={complete ? 'max-w-xs [overflow-wrap:anywhere] px-2 py-1.5' : 'break-words p-2'}>{round.answers[uid] || <span className="italic opacity-50">{t('textAnswerNothing')}</span>}</td>}
+                    {showAnswers && <td className={complete ? 'max-w-xs [overflow-wrap:anywhere] px-2 py-1.5' : 'break-words p-2'}>
+                        {round.answers[uid] ? <>
+                            {round.answers[uid]}{isHost && <TextAnswerTime elapsedMs={answerTimes?.[uid]} language={language} t={t} />}
+                        </> : <span className="italic opacity-50">{t('textAnswerNothing')}</span>}
+                    </td>}
                     <td className={`${complete ? 'whitespace-nowrap px-2 py-1.5' : 'p-2'} text-right`}>{complete
                         ? <span className={`font-bold tabular-nums ${color(amount)}`}>{amount > 0 ? '+' : ''}{amount}</span>
                         : <div className="flex flex-wrap justify-end gap-1" onPointerDown={(e) => { if (e.target.closest('button')) e.preventDefault(); }}>

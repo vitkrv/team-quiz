@@ -88,6 +88,34 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    match /artifacts/{appId}/public/data/rooms/{gameId}/textAnswerTimes/{sessionId} {
+      function roomPath() {
+        return /databases/$(database)/documents/artifacts/$(appId)/public/data/rooms/$(gameId);
+      }
+
+      function validSubmissionTime(previous) {
+        let room = getAfter(roomPath()).data;
+        let round = room.get('textAnswerRound', null);
+        let uid = request.auth.uid;
+        let times = request.resource.data.elapsedMs;
+        let elapsed = times[uid];
+        return room.status == 'playing' && !room.answerRevealed && round != null
+          && round.id == sessionId && round.questionId == room.activeQuestionId && round.phase == 'answering'
+          && uid != room.hostId && uid in round.playerIds && room.players[uid].isHost == false
+          && round.answers[uid] != ''
+          && request.resource.data.keys().hasOnly(['elapsedMs'])
+          && times.diff(previous).affectedKeys().hasOnly([uid])
+          && elapsed is int && elapsed >= 0 && elapsed <= 9007199254740991;
+      }
+
+      allow get: if isGoogleUser() && get(roomPath()).data.hostId == request.auth.uid;
+      allow create: if isGoogleUser() && validSubmissionTime({});
+      allow update: if isGoogleUser() && validSubmissionTime(resource.data.elapsedMs);
+      allow delete: if isGoogleUser() && get(roomPath()).data.hostId == request.auth.uid
+        && get(roomPath()).data.get('textAnswerRound', {}).get('id', null) == sessionId
+        && getAfter(roomPath()).data.get('textAnswerRound', null) == null;
+    }
+
     function validTextAnswerRoomUpdate(appId, gameId, before, after) {
       let previous = before.get('textAnswerRound', null);
       let next = after.get('textAnswerRound', null);
@@ -95,6 +123,7 @@ service cloud.firestore {
         ? (next == null || validTextAnswerOpen(appId, before, after))
         : next == null
           ? request.auth.uid == before.hostId && after.players == before.players
+            && !existsAfter(/databases/$(database)/documents/artifacts/$(appId)/public/data/rooms/$(gameId)/textAnswerTimes/$(previous.id))
             && (after.status == 'finished'
               || (previous.phase == 'complete' && before.answerRevealed && after.activeQuestionId == null))
           : next == previous
@@ -176,17 +205,22 @@ service cloud.firestore {
       return next.diff(previous).affectedKeys().hasOnly(['phase', 'reviewIndex', 'scoreDeltas'])
         && next.reviewIndex == previous.playerIds.size() && next.scoreDeltas == previous.draftPoints
         && after.players.keys() == before.players.keys() && after.players[before.hostId] == before.players[before.hostId]
-        && after.currentTurn == before.currentTurn && after.answerRevealed
+        && validTextAnswerTurn(before, after, next.scoreDeltas) && after.answerRevealed
         && after.questionStates[before.activeQuestionId] == 'done'
         && after.questionStates.diff(before.questionStates).affectedKeys().hasOnly([before.activeQuestionId])
         && after.mediaPlayback == null
-        && after.diff(before).affectedKeys().hasOnly(['textAnswerRound', 'players', 'answerRevealed', 'questionStates', 'mediaPlayback', 'history'])
+        && after.diff(before).affectedKeys().hasOnly(['textAnswerRound', 'players', 'answerRevealed', 'questionStates', 'mediaPlayback', 'history', 'currentTurn'])
         && bulkProofExists(appId, gameId, previous.id, count - 1)
         && (count <= 5 || bulkProofExists(appId, gameId, previous.id, 4))
         && (count <= 10 || bulkProofExists(appId, gameId, previous.id, 9))
         && (count <= 15 || bulkProofExists(appId, gameId, previous.id, 14))
         && (before.get('recapVersion', 0) != 1 || previous.draftPoints.values().toSet() == [0].toSet()
           || validBulkRecapCommit(appId, gameId, previous.id));
+    }
+
+    function validTextAnswerTurn(before, after, deltas) {
+      return after.currentTurn == before.currentTurn
+        || (after.currentTurn in before.textAnswerRound.playerIds && deltas.get(after.currentTurn, 0) > 0);
     }
 
     // Up to four history records validate groups of at most five contestants.
@@ -328,14 +362,15 @@ service cloud.firestore {
         && d.nextScore == d.previousScore + delta && d.nextScore >= -9007199254740991 && d.nextScore <= 9007199254740991
         && after.players[uid].score == d.nextScore && after.players.diff(before.players).affectedKeys().hasOnly([uid])
         && after.players[uid].diff(before.players[uid]).affectedKeys().hasOnly(['score'])
-        && after.currentTurn == before.currentTurn && next.reviewIndex == previous.reviewIndex + 1 && next.answerVisible == !complete
+        && (complete ? validTextAnswerTurn(before, after, next.get('scoreDeltas', {})) : after.currentTurn == before.currentTurn)
+        && next.reviewIndex == previous.reviewIndex + 1 && next.answerVisible == !complete
         && next.phase == (complete ? 'complete' : 'reviewing')
         && after.activeQuestionId == before.activeQuestionId && after.status == before.status
         && after.answerRevealed == complete
         && (complete ? after.questionStates[before.activeQuestionId] == 'done'
             && after.questionStates.diff(before.questionStates).affectedKeys().hasOnly([before.activeQuestionId])
           : after.questionStates == before.questionStates)
-        && after.diff(before).affectedKeys().hasOnly(['textAnswerRound', 'players', 'answerRevealed', 'questionStates', 'mediaPlayback', 'history'])
+        && after.diff(before).affectedKeys().hasOnly(['textAnswerRound', 'players', 'answerRevealed', 'questionStates', 'mediaPlayback', 'history', 'currentTurn'])
         && (before.get('recapVersion', 0) != 1 || event.type == 'text_answer_skipped'
           || getAfter(/databases/$(database)/documents/artifacts/$(appId)/public/data/rooms/$(gameId)/recap/summary).data.lastEventId == eventId
             && getAfter(/databases/$(database)/documents/artifacts/$(appId)/public/data/rooms/$(gameId)/recapScores/$(eventId)).data.delta == delta);

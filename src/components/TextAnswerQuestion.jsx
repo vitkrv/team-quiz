@@ -5,14 +5,18 @@ import { normalizeTextAnswer, validTextPoints } from '../utils/textAnswerPolicy'
 import { getRoundPointStep } from '../utils/packRounds';
 import HoldToConfirmButton from './HoldToConfirmButton';
 import BulkTextAnswerReview from './BulkTextAnswerReview';
+import TextAnswerTime from './TextAnswerTime';
+import useTextAnswerClock from '../hooks/useTextAnswerClock';
 
 export default function TextAnswerQuestion(props) {
     return props.room.textAnswerRound.assessAllAtOnce && props.room.textAnswerRound.phase !== 'answering'
         ? <BulkTextAnswerReview {...props} /> : <SequentialTextAnswerQuestion {...props} />;
 }
 
-function SequentialTextAnswerQuestion({ room, roomRef, user, question, isHost, isSpectator, t, controls = false, sharedBusy, sharedPending = false, onPendingChange }) {
+function SequentialTextAnswerQuestion({ room, roomRef, user, question, isHost, isSpectator, questionVisible, answerTimes, language, t,
+    controls = false, sharedBusy, sharedPending = false, onPendingChange }) {
     const round = room.textAnswerRound;
+    const startedAt = useTextAnswerClock(!isHost && !isSpectator && round.phase === 'answering' && round.playerIds.includes(user.uid), questionVisible);
     const saved = round.answers[user.uid] || '';
     const [draft, setDraft] = useState(saved);
     const [points, setPoints] = useState(String(question.points));
@@ -71,7 +75,9 @@ function SequentialTextAnswerQuestion({ room, roomRef, user, question, isHost, i
     if (controls) return <section aria-label={t('textAnswerHostPanel')} className="flex w-full flex-col gap-3">
         {round.phase === 'answering' ? <>
             <p className="font-bold" role="status">{t('textAnswerCount', { count: submittedPlayerIds.length, total: round.playerIds.length })}</p>
-            <ul className="break-words text-sm text-slate-300">{submittedPlayerIds.map((uid) => <li key={uid}>{room.players[uid]?.name}</li>)}</ul>
+            <ul className="break-words text-sm text-slate-300">{submittedPlayerIds.map((uid) => <li key={uid}>
+                {room.players[uid]?.name}<TextAnswerTime elapsedMs={answerTimes?.[uid]} language={language} t={t} />
+            </li>)}</ul>
             {allPlayersAnswered
                 ? <button type="button" disabled={pending} onClick={endAnswering}
                     className={buttonClass + ' bg-blue-600'}>{t('textAnswerEndAllAnswered')}</button>
@@ -154,7 +160,9 @@ function SequentialTextAnswerQuestion({ room, roomRef, user, question, isHost, i
                                 </div>
                                 {(presenting || upNext) && <span className="block text-xs text-blue-300">{t(presenting ? 'textAnswerPresenting' : 'textAnswerUpNext')}</span>}
                             </th>
-                            <td className="break-words px-2 py-3">{round.answers[uid] || <span className="italic opacity-50">{t('textAnswerNothing')}</span>}</td>
+                            <td className="break-words px-2 py-3">{round.answers[uid] ? <>
+                                {round.answers[uid]}<TextAnswerTime elapsedMs={answerTimes?.[uid]} language={language} t={t} />
+                            </> : <span className="italic opacity-50">{t('textAnswerNothing')}</span>}</td>
                             <td className={`break-words px-2 py-3 text-right font-bold tabular-nums ${judged && delta > 0 ? 'text-green-400' : judged && delta < 0 ? 'text-red-400' : 'text-gray-400'}`}>
                                 {judged ? `${delta > 0 ? '+' : ''}${delta}` : '—'}
                             </td>
@@ -169,10 +177,11 @@ function SequentialTextAnswerQuestion({ room, roomRef, user, question, isHost, i
     const valid = normalizeTextAnswer(draft) !== null;
     return <form className="mt-6 flex w-full max-w-xl flex-col gap-3" onSubmit={(e) => {
         e.preventDefault();
-        if (!valid) return;
+        if (!valid || startedAt.current === null) return;
         const value = normalizeTextAnswer(draft);
+        const elapsedMs = Math.round(performance.now() - startedAt.current);
         run(async () => {
-            const result = await submitTextAnswer(roomRef, round.id, user.uid, value);
+            const result = await submitTextAnswer(roomRef, round.id, user.uid, value, elapsedMs);
             if (result === 'saved') { dirty.current = false; setDraft(value); setSent(value); }
             return result;
         });

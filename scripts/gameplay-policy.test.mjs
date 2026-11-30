@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { getTransitionBlockReason as block, projectAnswerScore } from '../src/utils/gameTransitionPolicy.js';
 import { createGameplayDiagnostics } from '../src/utils/gameplayDiagnostics.js';
-import { moveTextAnswer, createTextAnswerRound, normalizeTextAnswer, projectTextAnswerScore, textAnswerBlockReason, validTextPoints } from '../src/utils/textAnswerPolicy.js';
+import { moveTextAnswer, createTextAnswerRound, normalizeTextAnswer, pickNextTextAnswerPlayer, projectTextAnswerScore, textAnswerBlockReason, validTextPoints } from '../src/utils/textAnswerPolicy.js';
 import { getRoundPointStep, validatePackRounds } from '../src/utils/packRounds.js';
 import { bulkTextAnswerBlockReason, textAssessmentDecision, textAssessmentShortcut, validSignedTextPoints } from '../src/utils/textAnswerPolicy.js';
 import { compareHistoryEvents } from '../src/utils/scoreHistory.js';
@@ -95,6 +95,14 @@ test('text answers: custom and zero judgments, Skip neutrality, safe-score bound
         assert.equal(projectTextAnswerScore(current, 'alice', 'accept', Number.MAX_SAFE_INTEGER), null);
         assert.equal(projectTextAnswerScore(current, 'alice', 'accept', ''), null);
     }
+});
+
+test('text answers: the draw gives every positive scorer equal weight', () => {
+    const roster = ['alice', 'bob', 'charlie', 'dana', 'eve'];
+    const deltas = { alice: 1, bob: -100, charlie: 500, dana: 0, host: 200 };
+    for (const draw of [0, 0.49]) assert.equal(pickNextTextAnswerPlayer(roster, deltas, 'bob', draw), 'alice');
+    for (const draw of [0.5, 0.999]) assert.equal(pickNextTextAnswerPlayer(roster, deltas, 'bob', draw), 'charlie');
+    assert.equal(pickNextTextAnswerPlayer(roster, { bob: -100, dana: 0 }, 'bob', 0.5), 'bob');
 });
 
 const room = (extra = {}) => ({

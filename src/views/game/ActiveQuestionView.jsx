@@ -1,4 +1,5 @@
 import useTextAssessments from '../../hooks/useTextAssessments';
+import useTextAnswerTimes from '../../hooks/useTextAnswerTimes';
 import AnswerTimer from '../../components/AnswerTimer';
 import TextAnswerQuestion from '../../components/TextAnswerQuestion';
 import { getPackTheme } from '../../utils/packTheme';
@@ -275,7 +276,7 @@ function SpaceBuzzHandler({ enabled, onBuzz }) {
 }
 
 export default function ActiveQuestionView({ room, roomCode, roomRef, user, isHost, isSpectator = false, serverNow = Date.now, clockSyncKey = 0, resumedQuestion = false, clockQuality = {} }) {
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
     const buzzer = useBuzzer({ room, roomRef, uid: user.uid, isHost, isSpectator, serverNow, resumedQuestion, clockSyncKey });
     const earlyBuzzDelayStorageKey = `cortex-rush:early-buzz:${roomCode || 'room'}:${room.activeQuestionId || 'question'}:${user.uid}`;
     const [buzzUnlockNow, setBuzzUnlockNow] = useState(() => serverNow());
@@ -314,6 +315,7 @@ export default function ActiveQuestionView({ room, roomCode, roomRef, user, isHo
     const isSurpriseQuestion = Boolean(activeQ?.isSurpriseQuestion);
     const isTextAnswerQuestion = Boolean(activeQ?.isTextAnswerQuestion);
     const textRound = room.textAnswerRound?.questionId === activeQ?.id ? room.textAnswerRound : null;
+    const answerTimes = useTextAnswerTimes(roomRef, textRound?.id, isHost ? user.uid : null);
     const textReview = Boolean(isTextAnswerQuestion && textRound && textRound.phase !== 'answering');
     const questionBackgroundItems = useMemo(
         () => createFloatingBackgroundItems({
@@ -889,7 +891,7 @@ export default function ActiveQuestionView({ room, roomCode, roomRef, user, isHo
             <div className={`active-question-enter-content ${isHost ? 'host-question-layout' : ''} relative z-10 flex min-h-0 w-full flex-1 flex-col items-center ${isAnswerFocused || (!isHost && isTextAnswerQuestion && textRound?.phase === 'reviewing') ? 'justify-center' : 'justify-start'} ${isEntranceContentVisible ? 'active-question-enter-content--visible' : ''}`}>
             <div className={isHost ? 'host-question-content' : 'contents'}>
             {isHost && isTextAnswerQuestion && textRound && <TextAnswerQuestion assessment={textAssessment} sharedBusy={textActionBusy} sharedPending={textActionPending} onPendingChange={setTextActionPending} key={`${textRound.id}:${user.uid}`} room={room} roomRef={roomRef} user={user}
-                question={activeQ} isHost={isHost} isSpectator={isSpectator} t={t} />}
+                question={activeQ} isHost={isHost} isSpectator={isSpectator} answerTimes={answerTimes} language={language} t={t} />}
             <QuestionPresenter
                 question={activeQ}
                 categoryName={activeCatName}
@@ -922,7 +924,7 @@ export default function ActiveQuestionView({ room, roomCode, roomRef, user, isHo
             />
 
             {!isHost && isTextAnswerQuestion && textRound && <TextAnswerQuestion assessment={textAssessment} sharedBusy={textActionBusy} sharedPending={textActionPending} onPendingChange={setTextActionPending} key={`${textRound.id}:${user.uid}`} room={room} roomRef={roomRef} user={user}
-                question={activeQ} isHost={isHost} isSpectator={isSpectator} t={t} />}
+                question={activeQ} questionVisible={isEntranceContentVisible} isHost={isHost} isSpectator={isSpectator} t={t} />}
 
             {isAnswerRevealed && (
                 <div className="mt-4 flex w-full flex-col items-center gap-4 md:mt-6">
@@ -1087,7 +1089,7 @@ export default function ActiveQuestionView({ room, roomCode, roomRef, user, isHo
                 <aside className="host-question-controls" aria-label={t('hostQuestionControls')}>
                     <h2 className="text-xs font-bold uppercase tracking-widest text-slate-400 theme-muted">{t('hostQuestionControls')}</h2>
                     {isTextAnswerQuestion && textRound && <TextAnswerQuestion assessment={textAssessment} sharedBusy={textActionBusy} sharedPending={textActionPending} onPendingChange={setTextActionPending} key={`${textRound.id}:controls`} controls room={room} roomRef={roomRef} user={user}
-                        question={activeQ} isHost={isHost} isSpectator={isSpectator} t={t} />}
+                        question={activeQ} isHost={isHost} isSpectator={isSpectator} answerTimes={answerTimes} language={language} t={t} />}
                     {!isTextAnswerQuestion && !isAnswerRevealed && (isSurpriseQuestion || hasBuzzed) && (
                         <div className="flex min-w-0 flex-col items-center gap-2">
                             <div className="flex max-w-full items-center gap-2 text-lg font-bold text-yellow-400 theme-accent">

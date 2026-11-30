@@ -9,6 +9,7 @@ import { arrayUnion, collection, doc, getDocFromServer, runTransaction, serverTi
 
 export const getPackSummary = (pack) => ({ name: pack.name || '', iconEmoji: pack.iconEmoji || '' });
 export const packVersionRef = (roomRef, versionId) => doc(roomRef.parent.parent, 'gamePackVersions', versionId);
+export const textAnswerTimesRef = (roomRef, sessionId) => doc(roomRef, 'textAnswerTimes', sessionId);
 
 export function appendHistory(writer, roomRef, events) {
     events.forEach((event) => writer.set(doc(collection(roomRef, 'history'), event.id), {
@@ -27,6 +28,9 @@ export async function updateRoomInTransaction(transaction, roomRef, room, update
     writeBuzzer();
     project();
     const { history, ...fields } = update;
+    if (fields.textAnswerRound === null && room.textAnswerRound) {
+        transaction.delete(textAnswerTimesRef(roomRef, room.textAnswerRound.id));
+    }
     if (history?.length) {
         if (room.dataVersion === 2) appendHistory(transaction, roomRef, history);
         else fields.history = arrayUnion(...history);
