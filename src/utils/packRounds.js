@@ -1,3 +1,5 @@
+import { parseMinigameUrl } from './minigame.js';
+
 export const MAX_PACK_ROUNDS = 3;
 export const MAX_HOST_HINT_LENGTH = 200;
 const validHostHint = (item) => !Object.hasOwn(item, 'hostHint')
@@ -44,6 +46,10 @@ export function validatePackRounds(pack) {
                 }
                 questionIds.add(question.id);
                 if (!validHostHint(question)) return { roundIndex, key: 'invalidHostHint' };
+                if (Object.hasOwn(question, 'minigameUrl')
+                    && (!question.isTextAnswerQuestion || !parseMinigameUrl(question.minigameUrl))) {
+                    return { roundIndex, key: 'minigameInvalidUrl' };
+                }
             }
         }
     }

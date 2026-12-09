@@ -5,6 +5,7 @@ import PackMediaAttachment from './PackMediaAttachment';
 import SurpriseQuestionHelpDialog from './SurpriseQuestionHelpDialog';
 import TextAnswerHelpDialog from './TextAnswerHelpDialog';
 import { MEDIA_SLOTS } from '../services/imageStorage';
+import { usesMinigame } from '../utils/minigame';
 
 const inputClass = 'min-h-11 w-full rounded-lg border border-slate-700 bg-slate-800 p-2 text-white outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-400/50 disabled:opacity-50';
 
@@ -19,6 +20,7 @@ export default function PackQuestionEditor({
     const [surpriseHelpOpen, setSurpriseHelpOpen] = useState(false);
     const [textHelpOpen, setTextHelpOpen] = useState(false);
     const q = question;
+    const minigame = usesMinigame(q);
     const showDetails = !compact || expanded;
     const pointsField = q.isSurpriseQuestion ? 'surpriseDisplayPoints' : 'points';
     const paste = (event, field) => {
@@ -98,6 +100,30 @@ export default function PackQuestionEditor({
                     </div>
                     <p className="text-xs text-slate-400">{t('textAnswerOptionHint')}</p>
                     {q.isTextAnswerQuestion && <>
+                        <div className="mt-3">
+                            <span id={id + '-answer-mode'} className="mb-1 block text-xs font-medium text-slate-400">
+                                {t('textAnswerMode')}
+                            </span>
+                            <div role="group" aria-labelledby={id + '-answer-mode'}
+                                className="inline-flex max-w-full divide-x divide-slate-700 rounded-lg border border-slate-700 bg-slate-800">
+                                {[['default', 'textAnswerModeDefault'], ['minigame', 'minigameTitle']].map(([mode, label]) => {
+                                    const selected = minigame === (mode === 'minigame');
+                                    return <button key={mode} type="button" aria-pressed={selected} disabled={disabled}
+                                        onClick={() => onUpdate('textAnswerMode', mode)}
+                                        className={`min-h-11 px-3 py-1 text-sm font-bold first:rounded-l-md last:rounded-r-md focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-blue-400 disabled:opacity-50 ${selected ? 'bg-blue-500/25 text-blue-100' : 'text-slate-300 hover:bg-slate-700'}`}>
+                                        {t(label)}
+                                    </button>;
+                                })}
+                            </div>
+                            <p className="mt-2 text-xs text-slate-400">{t(minigame ? 'textAnswerModeMinigameHint' : 'textAnswerModeDefaultHint')}</p>
+                        </div>
+                        {minigame && <label className="mt-3 block min-w-0">
+                            <span className="mb-1 block text-xs font-medium text-slate-400">{t('minigameUrl')}</span>
+                            <input type="text" inputMode="url" autoComplete="off" spellCheck={false} required
+                                value={q.minigameUrl ?? ''} disabled={disabled} placeholder="https://"
+                                data-question-id={q.id} data-question-field="minigameUrl"
+                                onChange={(event) => onUpdate('minigameUrl', event.target.value)} className={inputClass} />
+                        </label>}
                         <label className="flex min-h-11 items-center gap-2 text-sm font-bold text-blue-300">
                             <input type="checkbox" checked={Boolean(q.assessAllAtOnce)} disabled={disabled} className="h-5 w-5 shrink-0 accent-blue-400"
                                 onChange={(event) => onUpdate('assessAllAtOnce', event.target.checked)} />{t('textAnswerAssessAll')}

@@ -8,6 +8,70 @@ import { getRoundPointStep, validatePackRounds } from '../src/utils/packRounds.j
 import { bulkTextAnswerBlockReason, textAssessmentDecision, textAssessmentShortcut, validSignedTextPoints } from '../src/utils/textAnswerPolicy.js';
 import { compareHistoryEvents } from '../src/utils/scoreHistory.js';
 import { getStandingsEntries } from '../src/utils/gameResults.js';
+import { createMinigameQueue, parseMinigameUrl, readMinigameAnswer, usesMinigame } from '../src/utils/minigame.js';
+
+test('minigame URLs preserve puzzle settings and serialize only for Text Answer', () => {
+    const url = 'https://games.example/puzzle?p=3#start';
+    assert.equal(parseMinigameUrl(url, 'https://quiz.example').href, url);
+    for (const invalid of ['/puzzle', 'http://games.example', 'https://quiz.example/play', 'https://user@games.example']) {
+        assert.equal(parseMinigameUrl(invalid, 'https://quiz.example'), null);
+    }
+    const serialize = (mode) => stripPendingCategories([{ questions: [
+        { id: 'q', text: '', answer: '', isTextAnswerQuestion: true, minigameUrl: url, ...mode }
+    ] }])[0].questions[0];
+    assert.equal(serialize().minigameUrl, url);
+    assert.equal(serialize({ isTextAnswerQuestion: false }).minigameUrl, undefined);
+    assert.equal(serialize({ isSurpriseQuestion: true }).minigameUrl, undefined);
+    assert.equal(serialize({ textAnswerMode: 'default' }).minigameUrl, undefined);
+    assert.equal(serialize({ textAnswerMode: 'minigame' }).minigameUrl, url);
+    assert.equal(serialize({ textAnswerMode: 'minigame' }).textAnswerMode, undefined);
+    assert.equal(usesMinigame({ isTextAnswerQuestion: true, textAnswerMode: 'minigame', minigameUrl: '' }), true);
+    assert.equal(usesMinigame({ isTextAnswerQuestion: true, textAnswerMode: 'default', minigameUrl: url }), false);
+});
+
+test('minigame messages check both sender and origin and reuse Text Answer validation', () => {
+    const origin = 'https://games.example:8443';
+    const source = {};
+    const read = (text, overrides) => readMinigameAnswer({ source, origin, data: { type: 'answer', text }, ...overrides }, source, origin);
+    for (const result of ["Розв'язано за 3:42", "Не розв'язав (12 з 45)"]) {
+        assert.deepEqual(read(result), { text: result });
+    }
+    assert.equal(read('ignored', { origin: 'https://games.example' }), null);
+    assert.equal(read('ignored', { source: {} }), null);
+    assert.equal(read('ignored', { data: { type: 'other' } }), null);
+    assert.deepEqual(read('😀'.repeat(40)), { text: '😀'.repeat(40) });
+    for (const invalid of ['😀'.repeat(41), 'a\nb', '  ', {}]) {
+        assert.deepEqual(read(invalid), { text: null });
+    }
+    assert.deepEqual(read(null, { data: { type: 'answer', text: '  result  ', requestId: 'one' } }),
+        { text: 'result', requestId: 'one' });
+});
+
+test('minigame saves run in arrival order and freeze discards pending work', async () => {
+    const started = [];
+    const settled = [];
+    const release = [];
+    const queue = createMinigameQueue((attempt) => {
+        started.push(attempt);
+        return new Promise((resolve) => release.push(resolve));
+    }, (attempt, status) => settled.push([attempt, status]), 1);
+
+    assert.equal(queue.enqueue('first'), true);
+    assert.equal(queue.enqueue('second'), true);
+    assert.equal(queue.enqueue('over capacity'), false);
+    assert.deepEqual(started, ['first']);
+    release.shift()('saved');
+    await Promise.resolve();
+    assert.deepEqual(started, ['first', 'second']);
+    assert.deepEqual(settled, [['first', 'saved']]);
+    assert.equal(queue.enqueue('pending at freeze'), true);
+    queue.close();
+    release.shift()('stale');
+    await Promise.resolve();
+    assert.deepEqual(started, ['first', 'second']);
+    assert.deepEqual(settled, [['first', 'saved']]);
+    assert.equal(queue.enqueue('after freeze'), false);
+});
 
 test('standings: equal scores stay stable across reordered snapshots and unrelated updates', () => {
     const players = {

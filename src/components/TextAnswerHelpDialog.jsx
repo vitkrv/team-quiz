@@ -22,6 +22,11 @@ export default function TextAnswerHelpDialog({ t, onClose }) {
         </header>
         <div className="space-y-4 p-5 text-sm leading-relaxed">
             {['textAnswerHelpInput', 'textAnswerHelpClose', 'textAnswerHelpReview', 'textAnswerOrderHint', 'textAnswerHelpScoring', 'textAnswerBulkHelp', 'textAnswerHelpSurprise'].map((key) => <p key={key}>{t(key)}</p>)}
+            <h3 className="font-bold text-white">{t('minigameTitle')}</h3>
+            <p>{t('minigameHelpSetup')}</p>
+            <p>{t('minigameHelpResults')}</p>
+            <pre className="overflow-x-auto rounded bg-slate-800 p-3 text-xs">{'window.parent.postMessage(\n    { type: "answer", text: "3:42" },\n    quizOrigin\n);'}</pre>
+            <p>{t('minigameHelpReplies')}</p>
         </div>
     </dialog>;
 }

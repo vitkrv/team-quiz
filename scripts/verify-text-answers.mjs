@@ -47,6 +47,34 @@ export async function verifyTextAnswers({ actions, check, denied, hostDb, player
     };
     const saveBulk = (game, revision, uid, points) => stage(`bulk save ${revision}`, () => actions.saveTextAssessment(game.host, game.round.id, 'host', revision, uid, points));
     const revealBulk = (game, revision) => stage(`bulk reveal ${revision}`, () => actions.revealTextAssessments(game.host, game.round.id, actor, revision, t));
+    for (const assessAllAtOnce of [false, true]) await check(`URL-only minigame uses existing Text Answer storage, bulk=${assessAllAtOnce}`, async () => {
+        const source = structuredClone(pack);
+        const minigameUrl = 'https://games.example/sudoku?p=3';
+        Object.assign(source.rounds[0].categories[0].questions[0], {
+            text: '', answer: '', minigameUrl, assessAllAtOnce
+        });
+        const game = await make(false, 1, false, source);
+        const { packVersionId } = await read(game.host);
+        await updateDoc(ref(hostDb, 'packs', game.packId), { rounds: pack.rounds });
+        const frozen = await read(ref(hostDb, 'gamePackVersions', packVersionId));
+        assert.equal(frozen.content.rounds[0].categories[0].questions[0].minigameUrl, minigameUrl);
+        assert.equal(game.round.assessAllAtOnce ?? false, assessAllAtOnce);
+        const submit = (text, time) => actions.submitTextAnswer(game.player, game.round.id, 'player', text, time);
+        assert.equal(await submit('Solved in 3:42', 222000), 'saved');
+        assert.equal(await submit('Solved in 3:12', 230000), 'saved');
+        assert.equal(await actions.closeTextAnswering(game.host, game.round.id, 'host'), 'closed');
+        assert.equal(await submit('Late', 240000), 'stale');
+        assert.equal((await read(game.host)).textAnswerRound.answers.player, 'Solved in 3:12');
+        if (assessAllAtOnce) {
+            assert.equal(await saveBulk(game, 0, 'player', 300), 'saved');
+            assert.equal(await revealBulk(game, 1), 'revealed');
+        } else {
+            await reveal(game, 0);
+            assert.equal(await judge(game, 0, 'accept'), 'judged');
+        }
+        assert.equal((await read(game.host)).textAnswerRound.phase, 'complete');
+        assert.equal((await read(game.host)).players.player.score, 400);
+    });
     for (const legacy of [false, true]) await check(`text answer times: private submission, replacement, freeze and cleanup, legacy=${legacy}`, async () => {
         const game = await makeBulk(3, legacy);
         const times = (target = game.host, sessionId = game.round.id) => doc(target, 'textAnswerTimes', sessionId);

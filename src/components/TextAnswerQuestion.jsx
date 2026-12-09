@@ -174,6 +174,7 @@ function SequentialTextAnswerQuestion({ room, roomRef, user, question, isHost, i
     </div>;
     if (isHost) return null;
     if (isSpectator || !round.playerIds.includes(user.uid)) return <p className="mt-6 text-slate-400" role="status">{t('textAnswerWaiting')}</p>;
+    if (question.minigameUrl) return null;
     const valid = normalizeTextAnswer(draft) !== null;
     return <form className="mt-6 flex w-full max-w-xl flex-col gap-3" onSubmit={(e) => {
         e.preventDefault();

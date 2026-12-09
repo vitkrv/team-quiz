@@ -6,11 +6,13 @@ import { normalizeThemeId, getPackTheme, themeTranslator } from '../utils/packTh
 import FloatingEmojiBackground from '../components/FloatingEmojiBackground';
 import { createFloatingBackgroundItems } from '../utils/floatingBackground';
 import { getPackRounds, getRoundPointStep, validatePackRounds, MAX_PACK_ROUNDS } from '../utils/packRounds';
+import { parseMinigameUrl, usesMinigame } from '../utils/minigame';
 import { useEffect, useRef, useState } from 'react';
 import { addDoc, collection, doc, deleteField, setDoc, updateDoc } from 'firebase/firestore';
 import { ArrowDown, ArrowLeft, ArrowUp, Check, ChevronDown, ChevronRight, Eye, ListChecks, Lock, Plus, Table2, Trash2, X } from 'lucide-react';
 import EmojiPicker from '../components/EmojiPicker';
 import QuestionPresenter from '../components/QuestionPresenter';
+import PackMinigamePreview from '../components/PackMinigamePreview';
 import PackMediaAttachment from '../components/PackMediaAttachment';
 import MediaPasteDialog from '../components/MediaPasteDialog';
 import DeleteRoundDialog from '../components/DeleteRoundDialog';
@@ -156,10 +158,19 @@ const getPackSummary = (categories, prize) => {
     };
 };
 
-const isPreviewReadyQuestion = (question) => (
-    (question.text?.trim() || hasEffectiveMedia(question, MEDIA_SLOTS.QUESTION))
-    && (question.answer?.trim() || hasEffectiveMedia(question, MEDIA_SLOTS.ANSWER))
-);
+const getQuestionError = (question) => {
+    if (usesMinigame(question)) {
+        return parseMinigameUrl(question.minigameUrl) ? null : ['minigameUrl', 'minigameInvalidUrl'];
+    }
+    if (!question.text?.trim() && !hasEffectiveMedia(question, MEDIA_SLOTS.QUESTION)) {
+        return ['text', 'questionTextOrMediaRequired'];
+    }
+    if (!question.answer?.trim() && !hasEffectiveMedia(question, MEDIA_SLOTS.ANSWER)) {
+        return ['answer', 'answerTextOrMediaRequired'];
+    }
+    return null;
+};
+const isPreviewReadyQuestion = (question) => !getQuestionError(question);
 
 const getPreviewCategories = (categories) => categories
     .map((category) => ({
@@ -167,6 +178,7 @@ const getPreviewCategories = (categories) => categories
         questions: (category.questions || [])
             .map((question) => ({
                 ...question,
+                ...(question.isSurpriseQuestion && { surpriseMaxPoints: getSurpriseMaxPoints(question) }),
                 points: question.isSurpriseQuestion ? getSurpriseDisplayPoints(question) : normalizePoints(question.points)
             }))
     }))
@@ -199,7 +211,7 @@ function PreviewBoardGrid({ categories, onCategorySelect, onQuestionSelect, t })
                                 disabled={!isPreviewReadyQuestion(q)}
                                 onClick={() => onQuestionSelect(cat.id, q.id)}
                                 aria-label={t('previewQuestion', { category: cat.name, points: q.points })}
-                                title={isPreviewReadyQuestion(q) ? undefined : t('previewQuestionBlocked')}
+                                title={getQuestionError(q) ? t(getQuestionError(q)[1]) : undefined}
                                 key={q.id}
                                 className="flex min-h-20 flex-1 transition-colors enabled:hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-300 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500 items-center justify-center gap-2 rounded-lg bg-blue-800 theme-tile font-mono text-2xl font-black text-yellow-400 theme-accent shadow-[inset_0_-4px_0_0_rgba(0,0,0,0.3)] shadow-black md:text-4xl"
                             >
@@ -218,12 +230,14 @@ function QuestionPackPreviewModal(props) {
  const { t } = useLanguage();
  return <QuestionPackPreviewContent {...props} t={themeTranslator(t, props.themeId)} />;
 }
-function QuestionPackPreviewContent({ categories, roundNumber, onCategorySelect, onClose, themeId, t }) {
+function QuestionPackPreviewContent({ categories, roundNumber, onCategorySelect, onClose, themeId, surpriseScoringMechanic, t }) {
     const [selection, setSelection] = useState(null);
     const [answerRevealed, setAnswerRevealed] = useState(false);
     const selectedCategory = categories.find(category => category.id === selection?.categoryId);
     const selectedQuestion = selectedCategory?.questions.find(question => question.id === selection?.questionId);
     const activeQuestion = selectedQuestion && isPreviewReadyQuestion(selectedQuestion) ? selectedQuestion : null;
+    const minigame = activeQuestion && usesMinigame(activeQuestion);
+    const canRevealAnswer = activeQuestion && (activeQuestion.answer?.trim() || activeQuestion.answerMedia);
 
     const handleQuestionSelect = (categoryId, questionId) => {
         const question = categories.find(category => category.id === categoryId)?.questions.find(item => item.id === questionId);
@@ -266,6 +280,22 @@ function QuestionPackPreviewContent({ categories, roundNumber, onCategorySelect,
                                     isAnswerRevealed={answerRevealed}
                                     t={t}
                                 />
+                                {!answerRevealed && <>
+                                    {activeQuestion.isTextAnswerQuestion && <div className="mt-4 space-y-1 text-sm text-slate-300 theme-muted">
+                                        <p className="font-bold text-white theme-text">{t(minigame ? 'minigameTitle' : 'textAnswerBadge')}</p>
+                                        <p>{t(minigame ? 'textAnswerModeMinigameHint' : 'textAnswerModeDefaultHint')}</p>
+                                        <p>{t(activeQuestion.assessAllAtOnce ? 'textAnswerAssessAll' : 'textAnswerSequentialHint')}</p>
+                                    </div>}
+                                    {minigame && <PackMinigamePreview url={activeQuestion.minigameUrl} t={t} />}
+                                    {activeQuestion.isSurpriseQuestion && <p className="mt-4 text-sm text-slate-300 theme-muted">
+                                        {t('previewSurpriseScoring', {
+                                            min: getSurpriseMinPoints(activeQuestion),
+                                            max: getSurpriseMaxPoints(activeQuestion),
+                                            mechanic: t(surpriseScoringMechanic === SURPRISE_SCORING_MECHANICS.table
+                                                ? 'surpriseMechanicTable' : 'surpriseMechanicWheel')
+                                        })}
+                                    </p>}
+                                </>}
                             </div>
                         </div>
                     ) : categories.length === 0 ? (
@@ -279,7 +309,7 @@ function QuestionPackPreviewContent({ categories, roundNumber, onCategorySelect,
                 </PackThemeScope>
                 {activeQuestion && (
                     <div className="flex shrink-0 flex-wrap justify-center gap-3 border-t border-slate-800 theme-border p-4">
-                        {!answerRevealed && (
+                        {!answerRevealed && canRevealAnswer && (
                             <button type="button" onClick={() => setAnswerRevealed(true)} className="inline-flex items-center justify-center gap-2 rounded-lg bg-green-600 px-5 py-3 font-bold text-white theme-text hover:bg-green-500">
                                 <Eye size={18} /> {t('previewRevealAnswer')}
                             </button>
@@ -677,7 +707,8 @@ export default function PackCreator({ pack, setView, user, setError }) {
                         if (q.id !== qId) return q;
 
                         if (field === 'isTextAnswerQuestion') {
-                            return { ...q, isTextAnswerQuestion: Boolean(value), ...(value ? { isSurpriseQuestion: false } : { assessAllAtOnce: false }) };
+                            return { ...q, isTextAnswerQuestion: Boolean(value), ...(value ? { isSurpriseQuestion: false }
+                                : { assessAllAtOnce: false, textAnswerMode: 'default', minigameUrl: '' }) };
                         }
                         if (field === 'isSurpriseQuestion') {
                             const isSurpriseQuestion = Boolean(value);
@@ -689,7 +720,7 @@ export default function PackCreator({ pack, setView, user, setError }) {
                             return {
                                 ...q,
                                 isSurpriseQuestion,
-                                ...(isSurpriseQuestion ? { isTextAnswerQuestion: false, assessAllAtOnce: false } : {}),
+                                ...(isSurpriseQuestion ? { isTextAnswerQuestion: false, assessAllAtOnce: false, textAnswerMode: 'default', minigameUrl: '' } : {}),
                                 surpriseMinPoints,
                                 surpriseMaxPoints,
                                 surpriseDisplayPoints: isSurpriseQuestion
@@ -1098,13 +1129,11 @@ export default function PackCreator({ pack, setView, user, setError }) {
         if (invalid) { setActiveRoundId(roundIds[invalid.roundIndex]); setError(t(invalid.key)); return false; }
         for (const category of categories) {
             for (const question of category.questions) {
-                if (!question.text.trim() && !hasEffectiveMedia(question, MEDIA_SLOTS.QUESTION)) {
-                    revealInvalidQuestion(category, question, 'text'); setError(t('questionTextOrMediaRequired'));
-                    return false;
-                }
-
-                if (!question.answer.trim() && !hasEffectiveMedia(question, MEDIA_SLOTS.ANSWER)) {
-                    revealInvalidQuestion(category, question, 'answer'); setError(t('answerTextOrMediaRequired'));
+                const issue = getQuestionError(question);
+                if (issue) {
+                    const [field, key] = issue;
+                    revealInvalidQuestion(category, question, field);
+                    setError(t(key));
                     return false;
                 }
             }
@@ -1210,6 +1239,7 @@ export default function PackCreator({ pack, setView, user, setError }) {
             {isPreviewOpen && (
                 <QuestionPackPreviewModal
                     themeId={themeId}
+                    surpriseScoringMechanic={surpriseScoringMechanic}
                     categories={previewCategories}
                     roundNumber={roundIds.indexOf(activeRoundId) + 1}
                     t={t}
@@ -1481,7 +1511,7 @@ export default function PackCreator({ pack, setView, user, setError }) {
                     onCategoryMove={moveCategory} onCategoryRemove={removeCategory}
                     onCategoryAdd={addCategory} onQuestionAdd={addQuestion} renderQuestion={renderQuestion}
                     getDisplayPoints={(question) => question.isSurpriseQuestion ? getSurpriseDisplayPoints(question) : question.points}
-                    isQuestionReady={isPreviewReadyQuestion} setCategoryElement={setCategoryElement} /> : <>
+                    getQuestionError={getQuestionError} setCategoryElement={setCategoryElement} /> : <>
                 {visibleCategories.map((cat, catIdx) => {
                     const isCategoryCollapsed = collapsedCategoryIds.has(cat.id);
                     const collapseLabel = isCategoryCollapsed ? t('expandCategory') : t('collapseCategory');

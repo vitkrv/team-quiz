@@ -10,6 +10,7 @@ Question packs are owner-only by default. Authors can mark a pack as available t
 - Packs with 1–3 ordered rounds, round tabs, category/question reordering within each round, board previews, image/audio/video questions and answers, and optional concealed/revealed prize images.
 - Host-led rooms for up to 20 contestants plus the host, with six-digit invitations, remembered rooms, and spectator support after play starts.
 - Category previews, a shared question board, contestant question suggestions, and host judging/reveal controls. Questions use Buzz by default or optional text answers for all contestants; the host judges every answer. The app does not automatically evaluate answers or provide voice chat.
+- Text Answer questions can embed an [HTML minigame](docs/minigame-author-guide.md) and automatically submit its result for host judging.
 - Standard scoring or optional True Competitive Mode with wrong-answer deductions and early-buzz delays. New rooms allow buzzing throughout a two-second collection window and rank device-reported local reaction times; accepted losing presses retain personal reaction-gap feedback.
 - Surprise questions with animated contestant selection and wheel or hidden-table scoring; host score adjustments and paginated game history.
 - Rock-paper-scissors side matches and final top-score tie-breakers, plus shareable results that exclude the host from contestant standings.

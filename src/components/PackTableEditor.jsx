@@ -2,6 +2,7 @@ import HostHintField from './HostHintField';
 import { ArrowLeft, ArrowRight, Plus, Trash2 } from 'lucide-react';
 import HoldToConfirmButton from './HoldToConfirmButton';
 import QuestionEditDialog from './QuestionEditDialog';
+import { usesMinigame } from '../utils/minigame';
 
 const controlClass = 'flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-slate-700 px-2 hover:bg-slate-800 focus-visible:ring-2 focus-visible:ring-blue-400 disabled:opacity-30';
 
@@ -9,7 +10,7 @@ export default function PackTableEditor({
     categories, t, disabled, selection,
     onSelect, onClose, onCategoryName, onCategoryHint, onCategoryMove, onCategoryRemove,
     onCategoryAdd, onQuestionAdd, renderQuestion,
-    getDisplayPoints, isQuestionReady, setCategoryElement
+    getDisplayPoints, getQuestionError, setCategoryElement
 }) {
     const selectedCategory = categories.find((category) => category.id === selection?.categoryId);
     const selectedQuestion = selectedCategory?.questions.find((question) => question.id === selection?.questionId);
@@ -56,13 +57,13 @@ export default function PackTableEditor({
                                             onClick={() => onSelect(category, q, 'text')}
                                             className={`flex min-h-36 w-full flex-col gap-2 rounded-xl border p-3 text-left focus-visible:ring-2 focus-visible:ring-blue-400 disabled:opacity-50 ${selected ? 'border-blue-400 bg-blue-950/40' : 'border-slate-700 bg-slate-900 hover:border-slate-500'}`}>
                                             <span className="font-mono text-xl font-black text-yellow-300">{getDisplayPoints(q)}</span>
-                                            <span className="line-clamp-2 break-words text-sm text-slate-200">{q.text.trim() || t('editorNoQuestionText')}</span>
+                                            <span className="line-clamp-2 break-words text-sm text-slate-200">{q.text.trim() || t(usesMinigame(q) ? 'minigameTitle' : 'editorNoQuestionText')}</span>
                                             <span className="flex flex-wrap gap-1 text-xs">
                                                 {q.isSurpriseQuestion && <span className="rounded bg-yellow-400/10 px-2 py-1 text-yellow-200">{t('surpriseQuestion')}</span>}
                                                 {q.isTextAnswerQuestion && <span className="rounded bg-blue-400/10 px-2 py-1 text-blue-200">{t('textAnswerBadge')}</span>}
                                                 {q.questionMedia && <span className="rounded bg-slate-800 px-2 py-1">{t('questionMediaAlt')}</span>}
                                                 {q.answerMedia && <span className="rounded bg-slate-800 px-2 py-1">{t('answerMediaAlt')}</span>}
-                                                {!isQuestionReady(q) && <span className="rounded bg-orange-500/10 px-2 py-1 text-orange-200">{t('editorIncomplete')}</span>}
+                                                {getQuestionError(q) && <span className="rounded bg-orange-500/10 px-2 py-1 text-orange-200">{t('editorIncomplete')}</span>}
                                             </span>
                                         </button>
                                     </td>;
@@ -76,7 +77,7 @@ export default function PackTableEditor({
             <button type="button" disabled={disabled} onClick={onCategoryAdd} className={controlClass + ' w-full gap-2 border-dashed py-3 text-slate-300'}><Plus size={20} />{t('addCategory')}</button>
             {selectedQuestion && <QuestionEditDialog
                 title={selectedCategory.name + ' · ' + t('editorQuestionNumber', { number: selectedIndex + 1 })}
-                validationMessage={isQuestionReady(selectedQuestion) ? '' : t(!selectedQuestion.text.trim() && !selectedQuestion.questionMedia ? 'questionTextOrMediaRequired' : 'answerTextOrMediaRequired')}
+                validationMessage={getQuestionError(selectedQuestion) ? t(getQuestionError(selectedQuestion)[1]) : ''}
                 disabled={disabled} hasPrevious={selectedIndex > 0} hasNext={selectedIndex < selectedCategory.questions.length - 1}
                 onPrevious={() => onSelect(selectedCategory, selectedCategory.questions[selectedIndex - 1], 'text')}
                 onNext={() => onSelect(selectedCategory, selectedCategory.questions[selectedIndex + 1], 'text')}

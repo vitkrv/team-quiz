@@ -8,3 +8,4 @@ dist/
 .idea/
 .firebase/
 /imagekit-auth-worker/.wrangler/
+/temp/

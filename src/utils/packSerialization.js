@@ -1,3 +1,5 @@
+import { parseMinigameUrl, usesMinigame } from './minigame.js';
+
 export const SURPRISE_DEFAULT_MIN_POINTS = 100;
 export const SURPRISE_DEFAULT_MAX_POINTS = 500;
 export const POINT_STEP = 100;
@@ -45,6 +47,8 @@ export const stripPendingCategories = (categories) => categories.map((category) 
         if (Object.hasOwn(question, 'hostHint')) nextQuestion.hostHint = question.hostHint;
         if (question.isTextAnswerQuestion) nextQuestion.isTextAnswerQuestion = true;
         if (question.isTextAnswerQuestion && question.assessAllAtOnce) nextQuestion.assessAllAtOnce = true;
+        const minigameUrl = usesMinigame(question) && parseMinigameUrl(question.minigameUrl);
+        if (minigameUrl) nextQuestion.minigameUrl = minigameUrl.href;
 
         if (isSurpriseQuestion) {
             nextQuestion.isSurpriseQuestion = true;

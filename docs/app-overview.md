@@ -16,6 +16,10 @@ The app supplies the shared board, buzzer, optional all-player text answers, sco
 
 ### Text answers for all players
 
+A Text Answer question can embed an external HTML minigame and automatically
+save its result as the contestant’s answer. See the
+[minigame author guide](minigame-author-guide.md) for setup and the message format.
+
 During frozen answer review, the host can use up/down arrows in the overview to
 reorder unpresented answers. Before the first reveal all rows can move; afterward
 the visible answer and judged rows stay fixed. Position numbers and Presenting/Up
@@ -154,6 +158,12 @@ Unavailable local storage falls back to Form without preventing editing. Switchi
 modes preserves unsaved content and the active round. Both modes use the same
 pack format, validation, saving, preview, media, sharing, prizes, and surprise
 mechanics. Older packs remain editable in either mode.
+
+The selected round preview shows the draft question and any official answer
+text or media. Text Answer questions show the answer mode and assessment method.
+Minigame questions can be opened and played from the preview to inspect the
+result locally. A question with no official answer has no reveal control.
+Surprise questions show the scoring method and configured points range.
 
 At 1024 px and above, Table mode displays editable category headers and question
 cells, with a spacious editing dialog for the selected question's full controls. Cells

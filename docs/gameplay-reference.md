@@ -147,6 +147,20 @@ Typing is local; each successful send replaces only that player's previous saved
 answer. Saved feedback follows server acknowledgment. Offline/failed submissions
 show an error for retry; unsent drafts need not survive refresh.
 
+The editor offers **Default** for typed answers and **Minigame** for game results.
+Minigame mode requires one external HTTPS game URL. A game URL is enough
+to save the question. Authors can also provide question or official answer text and
+media. Contestants and spectators see the game automatically during answering.
+The host can open the game on demand and see its URL. Cortex Rush ignores messages
+from host and spectator copies. Contestants and spectators do not see the URL in
+the quiz interface, though their browsers still need it to load the game.
+
+For these questions the game sends a single line of 1–40 Unicode code points
+after trimming. The quiz saves it automatically and shows the result once saved.
+Each successful save replaces the previous result while answers are open. A
+failed save leaves the previous result in place and can be retried. Reloading the
+game may reset its progress. Manual entry is unavailable for game questions.
+
 The host panel shows the count, names, and elapsed submission times without the
 answer text. The clock starts on each contestant's device when the question first
 appears. A refresh starts a new clock. Each successful Send saves the time at
@@ -154,6 +168,8 @@ which Send was pressed, including resubmissions with identical text. The host se
 seconds to one decimal place beside each timed submission during answering and review.
 Timings are client-reported and stored in a separate host-readable document.
 Older untimed answers and missing submissions have no displayed duration.
+For game results the elapsed time is captured when the quiz receives the result and
+retained on retry. The host uses the same freeze, review, and scoring controls.
 While answers are missing, End answering requires a two-second hold to close
 the phase. Releasing early or losing focus cancels the hold. Once all rostered
 contestants have a saved answer, it becomes a single-click Review answers button.

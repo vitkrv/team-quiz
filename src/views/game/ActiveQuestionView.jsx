@@ -2,6 +2,7 @@ import useTextAssessments from '../../hooks/useTextAssessments';
 import useTextAnswerTimes from '../../hooks/useTextAnswerTimes';
 import AnswerTimer from '../../components/AnswerTimer';
 import TextAnswerQuestion from '../../components/TextAnswerQuestion';
+import MinigameQuestion from '../../components/MinigameQuestion';
 import { getPackTheme } from '../../utils/packTheme';
 import { getRoundCategories } from '../../utils/packRounds';
 import { pruneSurprisePointValues } from '../../utils/surprisePoints';
@@ -922,6 +923,11 @@ export default function ActiveQuestionView({ room, roomCode, roomRef, user, isHo
                     } : undefined
                 }}
             />
+
+            {isTextAnswerQuestion && textRound && activeQ.minigameUrl && <MinigameQuestion
+                key={`${roomRef.path}:${textRound.id}:${user.uid}:${activeQ.minigameUrl}`}
+                url={activeQ.minigameUrl} roomRef={roomRef} round={textRound} uid={user.uid}
+                isHost={isHost} isSpectator={isSpectator} visible={isEntranceContentVisible} t={t} />}
 
             {!isHost && isTextAnswerQuestion && textRound && <TextAnswerQuestion assessment={textAssessment} sharedBusy={textActionBusy} sharedPending={textActionPending} onPendingChange={setTextActionPending} key={`${textRound.id}:${user.uid}`} room={room} roomRef={roomRef} user={user}
                 question={activeQ} questionVisible={isEntranceContentVisible} isHost={isHost} isSpectator={isSpectator} t={t} />}

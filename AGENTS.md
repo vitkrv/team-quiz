@@ -29,6 +29,7 @@ For product or gameplay changes, read [the app baseline](docs/app-overview.md) a
 - Up to 20 contestants plus the host; category previews, question suggestions, host judging, and standard/True Competitive scoring.
 - Late-buzz feedback, animated surprise contestant selection, wheel/table surprise scoring, score editing, and host history.
 - Per-question text answers for all contestants, replaceable submissions, host-controlled freeze/reveal/judging, and custom per-answer points.
+- Optional external HTML minigames on Text Answer questions. See the [minigame author guide](docs/minigame-author-guide.md) for embedding and messages.
 - Host RPS side matches, final top-score tie-breakers, remembered rooms, and shared results. The host is excluded from contestant standings.
 
 ## Setup

@@ -7,6 +7,14 @@
   },
   "hosting": {
     "public": "dist",
+    "headers": [
+      {
+        "source": "**",
+        "headers": [
+          { "key": "Content-Security-Policy", "value": "frame-ancestors 'none'" }
+        ]
+      }
+    ],
     "ignore": [
       "firebase.json",
       "**/.*",
