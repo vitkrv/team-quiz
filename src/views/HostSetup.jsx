@@ -1,6 +1,7 @@
 import { getAllCategories, getAllQuestions, getPackRounds } from '../utils/packRounds';
 import { useEffect, useRef, useState } from 'react';
-import { collection, getDocs, query, where } from 'firebase/firestore';
+import { clonePack } from '../services/packCloning';
+import { collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore';
 import { ArrowLeft, ChevronDown, ChevronRight, Eye, Play } from 'lucide-react';
 import { HOST_AVATAR } from '../constants';
 import PackTitle from '../components/PackTitle';
@@ -131,7 +132,7 @@ export default function HostSetup({ setView, user, setCurrentRoomCode, onCreateP
                     }
                 });
 
-                setOwnedPacks(sortPacksByUpdatedAt(nextOwnedPacks));
+                setOwnedPacks(sortPacksByUpdatedAt(nextOwnedPacks.filter((pack) => !pack.deleting)));
                 setSharedPacks(sortPacksByUpdatedAt(nextSharedPacks));
                 setCollapsedSections((currentSections) => ({
                     ...currentSections,
@@ -146,6 +147,36 @@ export default function HostSetup({ setView, user, setCurrentRoomCode, onCreateP
         fetchPacks();
     }, [user.uid]);
 
+    const [allowedUser, setAllowedUser] = useState(null);
+    const [cloneState, setCloneState] = useState('');
+    const cloning = useRef(false);
+
+    useEffect(() => {
+        let current = true;
+        getDoc(doc(db, 'artifacts', appId, 'users', user.uid)).then((profile) => {
+            if (current) setAllowedUser(profile.data()?.canClonePacks === true ? user.uid : null);
+        }).catch(() => { if (current) setAllowedUser(null); });
+        return () => { current = false; };
+    }, [user.uid]);
+
+    const handleClone = async () => {
+        if (!packPreview?.destination || cloning.current || allowedUser !== user.uid) return;
+        cloning.current = true;
+        setCloneState('cloningPack');
+        try {
+            const { destination, sourceId } = packPreview;
+            const copy = await clonePack(doc(destination.parent, sourceId), destination, user);
+            setOwnedPacks((current) => [copy, ...current.filter((item) => item.id !== copy.id)]);
+            setCollapsedSections((current) => ({ ...current, owned: false }));
+            setCloneState('packCloned');
+        } catch (error) {
+            console.error('Clone failed', error);
+            setCloneState('cloneFailed');
+        } finally {
+            cloning.current = false;
+        }
+    };
+
     const toggleSection = (sectionId) => {
         setCollapsedSections((currentSections) => ({
             ...currentSections,
@@ -155,7 +186,11 @@ export default function HostSetup({ setView, user, setCurrentRoomCode, onCreateP
 
     const handlePreviewPack = (pack) => {
         // Pass only display metadata and theme names to the dialog, never question/answer data.
+        setCloneState('');
         setPackPreview({
+            sourceId: pack.id,
+            destination: pack.isPublic && pack.ownerId !== user.uid
+                ? doc(collection(db, 'artifacts', appId, 'public', 'data', 'packs')) : null,
             name: pack.name,
             iconEmoji: pack.iconEmoji,
             ownerEmail: pack.ownerEmail,
@@ -271,7 +306,9 @@ export default function HostSetup({ setView, user, setCurrentRoomCode, onCreateP
                 </div>
             )}
             {packPreview && (
-                <PackThemesDialog preview={packPreview} onClose={() => setPackPreview(null)} t={t} />
+                <PackThemesDialog preview={packPreview} cloneState={cloneState}
+                    onClone={allowedUser === user.uid && packPreview.destination ? handleClone : null}
+                    onClose={() => { if (!cloning.current) setPackPreview(null); }} t={t} />
             )}
         </div>
     );

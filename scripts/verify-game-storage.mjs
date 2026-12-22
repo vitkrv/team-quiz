@@ -1,3 +1,4 @@
+import { verifyCloning } from './verify-pack-cloning.mjs';
 import { verifyScoreEdits } from './verify-score-edits.mjs';
 import { verifyTextAnswers } from './verify-text-answers.mjs';
 import { verifyRoomSubscription } from './verify-room-subscription.mjs';
@@ -58,6 +59,7 @@ try {
         body: JSON.stringify({ rules: { files: [{ name: 'firestore.rules', content: await readFile('firestore.rules', 'utf8') }] } })
     });
     assert.equal(response.ok, true, await response.text());
+    await verifyCloning({ check, ref, namespace, hostDb, playerDb, lateDb, seedDb, denied });
     // Bundle actual application actions, replacing only the environment-owned Firebase module.
     globalThis.__gameStorageTest = { db: hostDb, appId: namespace };
     await mkdir('.firebase/validation', { recursive: true });

@@ -146,6 +146,31 @@ const handleUploadAuth = async ({ request, env, body }) => {
     });
 };
 
+const assertDetached = async ({ packDoc, packId, fileId, appId, request, env, uid }) => {
+    const prize = packDoc.fields?.prize?.mapValue?.fields;
+    const media = [prize?.hiddenMedia, prize?.revealedMedia, ...getQuestions(packDoc).flatMap((q) => [
+        q.mapValue?.fields?.questionMedia, q.mapValue?.fields?.answerMedia
+    ])];
+    if (media.some((item) => item?.mapValue?.fields?.fileId?.stringValue === fileId)) {
+        throw new Error('File is still in the pack.');
+    }
+
+    // Only a confirmed missing record or a pending final release permits deletion.
+    const url = `https://firestore.googleapis.com/v1/projects/${getSecret(env, 'FIREBASE_PROJECT_ID')}/databases/(default)/documents/artifacts/${encodeURIComponent(appId)}/public/data/sharedMedia/${encodeURIComponent(fileId)}`;
+    const response = await fetchMediaService(url, {
+        headers: { Authorization: request.headers.get('authorization') }
+    });
+    const record = await response.json();
+    if (response.status === 404 && record.error?.status === 'NOT_FOUND') return;
+    const members = record.fields?.members?.mapValue;
+    if (!response.ok || !members || Object.keys(members.fields || {}).length
+        || getStringField(record, 'status') !== 'pending'
+        || getStringField(record, 'originalPackId') !== packId
+        || getStringField(record, 'cleanupOwner') !== uid) {
+        throw new Error('File usage could not be cleared.');
+    }
+};
+
 const handleDelete = async ({ request, env, body }) => {
     const appId = assertString(body.appId, 'appId');
     const media = body.media || {};
@@ -159,13 +184,14 @@ const handleDelete = async ({ request, env, body }) => {
         throw new Error('Invalid prize media id.');
     }
 
-    await assertPackOwner({ request, env, appId, packId });
+    const { packDoc, uid } = await assertPackOwner({ request, env, appId, packId });
 
     const expectedPrefix = `${IMAGEKIT_FOLDER}/${packId}-`;
     if (!filePath.startsWith(expectedPrefix)) {
         throw new Error('Media does not belong to this question pack.');
     }
 
+    await assertDetached({ packDoc, packId, fileId, appId, request, env, uid });
     const detailsResponse = await fetchMediaService(`https://api.imagekit.io/v1/files/${encodeURIComponent(fileId)}/details`, {
         headers: { Authorization: getAuthHeader(env) }
     });

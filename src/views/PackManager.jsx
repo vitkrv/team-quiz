@@ -1,10 +1,11 @@
-import { getAllCategories, getAllQuestions, getPackMedia, getPackRounds } from '../utils/packRounds';
+import { getAllCategories, getAllQuestions, getPackRounds } from '../utils/packRounds';
 import { useEffect, useState } from 'react';
-import { collection, deleteDoc, doc, getDocs, query, where } from 'firebase/firestore';
+import { collection, doc, getDocFromServer, getDocs, query, where } from 'firebase/firestore';
 import { ArrowLeft, Edit3, Plus, Trash2 } from 'lucide-react';
 import PackTitle from '../components/PackTitle';
 import DeletePackDialog from '../components/DeletePackDialog';
 import { appId, db } from '../firebase';
+import { removePack } from '../services/packCloning';
 import { deleteMedia } from '../services/imageStorage';
 import { useLanguage } from '../useLanguage';
 import { getFirestoreErrorMessage } from '../utils/errors';
@@ -37,12 +38,16 @@ export default function PackManager({ setView, user, setError, onCreatePack, onE
     const handleDeletePack = async (pack) => {
         setDeletingPackId(pack.id);
         try {
-            const packMedia = getPackMedia(pack);
-            await Promise.all(packMedia.map((media) => deleteMedia(media)));
-            await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'packs', pack.id));
+            await removePack(doc(db, 'artifacts', appId, 'public', 'data', 'packs', pack.id), pack, deleteMedia);
             setPacks((currentPacks) => currentPacks.filter((item) => item.id !== pack.id));
         } catch (err) {
             console.error("Delete pack error:", err);
+            const latest = await getDocFromServer(doc(db, 'artifacts', appId, 'public', 'data', 'packs', pack.id))
+                .catch(() => null);
+            if (latest) setPacks((items) => items.flatMap((item) => {
+                if (item.id !== pack.id) return [item];
+                return latest.exists() ? [{ ...latest.data(), id: pack.id }] : [];
+            }));
             setError(err.messageKey ? t(err.messageKey) : getFirestoreErrorMessage(err, t('deletePackAction'), language));
         }
         setDeletingPackId(null);
@@ -100,10 +105,11 @@ export default function PackManager({ setView, user, setError, onCreatePack, onE
                                 })}
                             </p>
                             <p className="text-xs text-slate-500 mb-5">
-                                {pack.isPublic ? t('packAvailableToEveryoneStatus') : t('packPrivateStatus')}
+                                {pack.deleting ? t('packDeletionPending') : pack.isPublic ? t('packAvailableToEveryoneStatus') : t('packPrivateStatus')}
                             </p>
                             <div className="mt-auto flex gap-2">
                                 <button
+                                    disabled={pack.deleting || Boolean(deletingPackId)}
                                     onClick={() => onEditPack(pack)}
                                     className="flex-1 bg-purple-600 hover:bg-purple-500 text-white py-2 rounded-lg font-bold flex items-center justify-center gap-2"
                                 >

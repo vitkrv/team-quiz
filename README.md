@@ -261,3 +261,24 @@ This feature requires coordinated frontend, Firestore rules, and ImageKit Worker
 releases. Update the compatible Worker and rules before publishing the new frontend;
 older clients must reload before editing or playing multi-round packs. No migration
 or new indexes are required. Deploy only when explicitly authorized.
+
+## Question pack cloning
+
+Apply the Firestore rules and update `imagekit-auth-worker/worker.js` before enabling the new client. Use the same Firebase project and app namespace for all three. Refresh old editor sessions before enabling the flag. No migration or extra Worker secrets are required.
+
+Set the boolean `canClonePacks` to true manually on `artifacts/{appId}/users/{uid}` and reopen Create Game. A missing or false value disables new clones. In another owner's public pack preview, **Clone pack** creates a private copy under the signed-in account. The new owner can edit and publish it. Removing the flag leaves existing copies under that owner's control. The flag gates this workflow and shared file registration. Public pack content remains readable.
+
+### Media and manual cleanup
+
+Only cloned ImageKit files have records under `artifacts/{appId}/public/data/sharedMedia/{fileId}`. The document ID is the ImageKit file ID. The members map associates pack IDs with owner IDs. A file used in multiple slots has one entry per pack. External links are copied as links. Active games do not retain files independently.
+
+- **active** means at least one saved pack still needs the file. Keep the file even if the original pack was deleted.
+- **manual** means the last reference belonged to a clone. The clone owner cannot delete the original upload.
+- **pending** means the original owner released the final reference. Allow an outstanding deletion to finish before investigating an old pending record.
+- **failed** means the cleanup attempt failed. Check the reason, updatedAt and originalPackId fields. There is no automatic retry.
+
+For manual cleanup, verify that members is empty and check saved packs for the file ID, including hidden and revealed prizes, question and answer media, and legacy categories. If usage is uncertain, keep the file. Match the file ID and filePath in ImageKit before removing the unused file. Confirm the file is gone before removing the Firestore record. Use the service consoles. The Admin app has no cleanup interface.
+
+A whole pack deletion may temporarily leave a private document marked deleting while the Worker checks the owner's identity. If interrupted, reopen the pack manager and confirm deletion again. Shared files already pending remain for manual review.
+
+Run `node --test scripts/pack-worker.test.mjs` for mocked Worker checks. The storage suite includes cloning tests and requires the isolated Firestore emulator described in [AGENTS.md](AGENTS.md).

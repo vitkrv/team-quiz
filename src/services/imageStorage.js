@@ -242,7 +242,7 @@ export const uploadMedia = async (file, { packId, questionId, slot, onProgress, 
     formData.append('expire', String(data.expire));
     formData.append('token', data.token);
     formData.append('folder', data.folder);
-    formData.append('useUniqueFileName', 'false');
+    formData.append('useUniqueFileName', 'true');
     formData.append('tags', ['team-quiz', appId, packId, questionId, slot, kind].join(','));
 
     const response = await uploadMediaForm(IMAGEKIT_UPLOAD_URL, formData, { onProgress, signal });

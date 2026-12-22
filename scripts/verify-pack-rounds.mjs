@@ -216,6 +216,7 @@ export async function verifyPackRounds({ actions, check, denied, hostDb, playerD
             await rejected(deletion(), /owner/);
             let deleted = false;
             globalThis.fetch = async (url, options) => {
+                if (String(url).includes('/sharedMedia/')) return Response.json({ error: { status: 'NOT_FOUND' } }, { status: 404 });
                 if (String(url).includes('firestore.googleapis.com')) return Response.json({ fields: value(pack).mapValue.fields });
                 if (options?.method === 'DELETE') { deleted = true; return Response.json({}); }
                 return Response.json({ filePath: media.filePath });

@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Eye, X } from 'lucide-react';
 import PackTitle from './PackTitle';
 
-export default function PackThemesDialog({ preview, onClose, t }) {
+export default function PackThemesDialog({ preview, onClose, onClone, cloneState, t }) {
     const dialogRef = useRef(null);
     const closeRef = useRef(null);
 
@@ -65,6 +65,19 @@ export default function PackThemesDialog({ preview, onClose, t }) {
                         ))}
                     </div>
                 </div>
+                {onClone && (
+                    <div className="shrink-0 border-t border-slate-700 p-3">
+                        {cloneState !== 'packCloned' && (
+                            <button type="button" disabled={cloneState === 'cloningPack'} onClick={onClone}
+                                className="w-full rounded-xl bg-purple-600 px-4 py-3 font-bold text-white hover:bg-purple-500 disabled:opacity-60">
+                                {t(cloneState === 'cloningPack' ? 'cloningPack' : 'clonePack')}
+                            </button>
+                        )}
+                        <p role="status" className={cloneState === 'cloneFailed' ? 'mt-2 text-red-300' : 'text-emerald-300'}>
+                            {['packCloned', 'cloneFailed'].includes(cloneState) && t(cloneState)}
+                        </p>
+                    </div>
+                )}
             </div>
         </dialog>
     );

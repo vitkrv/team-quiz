@@ -8,7 +8,8 @@ import { createFloatingBackgroundItems } from '../utils/floatingBackground';
 import { getPackRounds, getRoundPointStep, validatePackRounds, MAX_PACK_ROUNDS } from '../utils/packRounds';
 import { parseMinigameUrl, usesMinigame } from '../utils/minigame';
 import { useEffect, useRef, useState } from 'react';
-import { addDoc, collection, doc, deleteField, setDoc, updateDoc } from 'firebase/firestore';
+import { savePack } from '../services/packCloning';
+import { addDoc, collection, doc, deleteField, setDoc } from 'firebase/firestore';
 import { ArrowDown, ArrowLeft, ArrowUp, Check, ChevronDown, ChevronRight, Eye, ListChecks, Lock, Plus, Table2, Trash2, X } from 'lucide-react';
 import EmojiPicker from '../components/EmojiPicker';
 import QuestionPresenter from '../components/QuestionPresenter';
@@ -90,12 +91,6 @@ const cleanPrizeForSave = (prize) => {
 };
 
 const hasEffectiveMedia = (question, field) => Boolean(question[field]);
-
-const getSavedMediaFromQuestion = (question) => (
-    [question.questionMedia, question.answerMedia]
-        .map((media) => media?.previousMedia || media)
-        .filter((media) => media?.fileId)
-);
 
 const getPrizeMediaField = (slot) => (
     slot === MEDIA_SLOTS.PRIZE_HIDDEN ? 'hiddenMedia' : 'revealedMedia'
@@ -497,6 +492,17 @@ export default function PackCreator({ pack, setView, user, setError }) {
         if (activeEditorMode === 'table') setFocusRequest({ categoryId });
     };
 
+    const revision = useRef(pack?.mediaRevision || 0);
+    const persistPack = async (ref, patch) => {
+        revision.current = await savePack(ref, patch, revision.current, async (item, options) => {
+            try {
+                await deleteMedia(item, options);
+            } catch (error) {
+                if (mountedRef.current) setError(t('mediaCleanupWarning'));
+                throw error;
+            }
+        });
+    };
     const getPackRef = (packId) => doc(db, 'artifacts', appId, 'public', 'data', 'packs', packId);
 
     const getPackData = (sourceCategories, timestamp = Date.now(), sourcePrize = prizeRef.current) => ({
@@ -514,7 +520,7 @@ export default function PackCreator({ pack, setView, user, setError }) {
     const ensurePackForMediaAction = async (sourceCategories = categories, sourcePrize = prizeRef.current) => {
         if (persistedPackId) {
             const timestamp = Date.now();
-            await updateDoc(getPackRef(persistedPackId), { ...getPackData(sourceCategories, timestamp, sourcePrize), categories: deleteField() });
+            await persistPack(getPackRef(persistedPackId), { ...getPackData(sourceCategories, timestamp, sourcePrize), categories: deleteField() });
             return persistedPackId;
         }
 
@@ -529,15 +535,9 @@ export default function PackCreator({ pack, setView, user, setError }) {
         return newPackRef.id;
     };
 
-    const deleteMediaNow = async (mediaItems) => {
-        const savedMedia = mediaItems.filter((media) => media?.fileId);
-        if (savedMedia.length === 0) return;
-        await Promise.all(savedMedia.map((media) => deleteMedia(media)));
-    };
-
     const persistCategoriesIfNeeded = async (nextCategories) => {
         if (!persistedPackId) return;
-        await updateDoc(getPackRef(persistedPackId), {
+        await persistPack(getPackRef(persistedPackId), {
             rounds: serializeRounds(nextCategories), categories: deleteField(),
             updatedAt: Date.now()
         });
@@ -545,7 +545,7 @@ export default function PackCreator({ pack, setView, user, setError }) {
 
     const persistPrizeIfNeeded = async (nextPrize) => {
         if (!persistedPackId) return;
-        await updateDoc(getPackRef(persistedPackId), {
+        await persistPack(getPackRef(persistedPackId), {
             prize: cleanPrizeForSave(nextPrize),
             updatedAt: Date.now()
         });
@@ -561,25 +561,22 @@ export default function PackCreator({ pack, setView, user, setError }) {
     const removeRound = async (roundId) => {
         if (roundIds.length <= 1 || !roundIds.includes(roundId) || editorLocked) return;
         setPendingRoundRemoval(null);
-        const removed = categories.filter((category) => category.roundId === roundId);
         const next = categories.filter((category) => category.roundId !== roundId);
         const ids = roundIds.filter((id) => id !== roundId);
         setIsSaving(true);
         try {
-            if (persistedPackId) await updateDoc(getPackRef(persistedPackId), {
+            if (persistedPackId) await persistPack(getPackRef(persistedPackId), {
                 rounds: serializeRounds(next).filter((round) => round.id !== roundId), categories: deleteField(), updatedAt: Date.now()
             });
             setRoundIds(ids); setCategories(next); setActiveRoundId(ids[0]);
             if (selection?.roundId === roundId) setSelection(null);
             if (activeEditorMode === 'table') setFocusRequest({ categoryId: next.find((category) => category.roundId === ids[0])?.id });
-            await deleteMediaNow(removed.flatMap((category) => category.questions.flatMap(getSavedMediaFromQuestion)));
         } catch (err) { setError(err.messageKey ? t(err.messageKey) : err.message); }
         finally { setIsSaving(false); }
     };
 
     const removeCategory = async (catId) => {
         if (visibleCategories.length <= 1 || editorLocked) return;
-        const category = categories.find((item) => item.id === catId);
         const nextCategories = categories.filter(c => c.id !== catId);
         if (selection?.categoryId === catId) setSelection(null);
         if (activeEditorMode === 'table') setFocusRequest({ categoryId: nextCategories.find((item) => item.roundId === activeRoundId)?.id });
@@ -589,12 +586,14 @@ export default function PackCreator({ pack, setView, user, setError }) {
             nextIds.delete(catId);
             return nextIds;
         });
+        setIsSaving(true);
         try {
             await persistCategoriesIfNeeded(nextCategories);
-            await deleteMediaNow((category?.questions || []).flatMap(getSavedMediaFromQuestion));
         } catch (err) {
-            console.error("Media delete error:", err);
+            setCategories(categories);
             setError(err.messageKey ? t(err.messageKey) : err.message);
+        } finally {
+            setIsSaving(false);
         }
     };
 
@@ -800,7 +799,6 @@ export default function PackCreator({ pack, setView, user, setError }) {
     const removeQuestion = async (catId, qId) => {
         const category = categories.find((item) => item.id === catId);
         if (category?.questions.length <= 1 || editorLocked) return;
-        const question = category?.questions.find((item) => item.id === qId);
         const nextCategories = categories.map(c => {
             if (c.id === catId) {
                 return { ...c, questions: c.questions.filter(q => q.id !== qId) };
@@ -810,12 +808,14 @@ export default function PackCreator({ pack, setView, user, setError }) {
         if (selection?.questionId === qId) setSelection(null);
         if (activeEditorMode === 'table') setFocusRequest({ addCategoryId: catId });
         setCategories(nextCategories);
+        setIsSaving(true);
         try {
             await persistCategoriesIfNeeded(nextCategories);
-            await deleteMediaNow(getSavedMediaFromQuestion(question || {}));
         } catch (err) {
-            console.error("Media delete error:", err);
+            setCategories(categories);
             setError(err.messageKey ? t(err.messageKey) : err.message);
+        } finally {
+            setIsSaving(false);
         }
     };
 
@@ -939,13 +939,10 @@ export default function PackCreator({ pack, setView, user, setError }) {
             }
             const nextCategories = setQuestionMediaInCategories(categoriesRef.current, catId, qId, field, uploadedMedia);
             setCategories(nextCategories);
-            await updateDoc(getPackRef(packId), {
+            await persistPack(getPackRef(packId), {
                 rounds: serializeRounds(nextCategories), categories: deleteField(),
                 updatedAt: Date.now()
             });
-            if (previousMedia?.fileId) {
-                await deleteMedia(previousMedia);
-            }
             setMediaProgress((progress) => ({ ...progress, [progressKey]: 100 }));
             if (retainedStops && retainedStops.length < previousMedia.stopPoints.length) {
                 setMediaNotices((notices) => ({ ...notices, [progressKey]: t('mediaStopsRemoved', { count: previousMedia.stopPoints.length - retainedStops.length }) }));
@@ -992,13 +989,6 @@ export default function PackCreator({ pack, setView, user, setError }) {
             setCategories(next);
             const removed = previousStops.length - (media.stopPoints?.length || 0);
             if (removed) setMediaNotices((notices) => ({ ...notices, [key]: t('mediaStopsRemoved', { count: removed }) }));
-            if (previous?.fileId) {
-                try {
-                    await deleteMedia(previous, { requireConfigured: true });
-                } catch {
-                    setMediaErrors((errors) => ({ ...errors, [key]: t('mediaLinkCleanupFailed') }));
-                }
-            }
         } catch {
             setMediaErrors((errors) => ({ ...errors, [key]: t('mediaActionFailed') }));
         } finally {
@@ -1022,13 +1012,10 @@ export default function PackCreator({ pack, setView, user, setError }) {
 
         try {
             if (persistedPackId) {
-                await updateDoc(getPackRef(persistedPackId), {
+                await persistPack(getPackRef(persistedPackId), {
                     rounds: serializeRounds(nextCategories), categories: deleteField(),
                     updatedAt: Date.now()
                 });
-            }
-            if (previousMedia?.fileId) {
-                await deleteMedia(previousMedia);
             }
         } catch (err) {
             console.error("Media delete error:", err);
@@ -1071,13 +1058,10 @@ export default function PackCreator({ pack, setView, user, setError }) {
             });
             const nextPrize = setPrizeMedia(prizeRef.current, slot, uploadedMedia);
             setPrize(nextPrize);
-            await updateDoc(getPackRef(packId), {
+            await persistPack(getPackRef(packId), {
                 prize: cleanPrizeForSave(nextPrize),
                 updatedAt: Date.now()
             });
-            if (previousMedia?.fileId) {
-                await deleteMedia(previousMedia);
-            }
             setMediaProgress((progress) => ({ ...progress, [progressKey]: 100 }));
         } catch (err) {
             console.error("Prize media upload error:", err);
@@ -1096,7 +1080,6 @@ export default function PackCreator({ pack, setView, user, setError }) {
         setMediaBusy(true);
         const progressKey = `${PACK_PRIZE_MEDIA_ID}:${slot}`;
         const previousPrize = prizeRef.current || {};
-        const previousMedia = previousPrize[getPrizeMediaField(slot)];
         const nextPrize = setPrizeMedia(previousPrize, slot, null);
 
         setMediaErrors((errors) => ({ ...errors, [progressKey]: '' }));
@@ -1104,9 +1087,6 @@ export default function PackCreator({ pack, setView, user, setError }) {
 
         try {
             await persistPrizeIfNeeded(nextPrize);
-            if (previousMedia?.fileId) {
-                await deleteMedia(previousMedia);
-            }
         } catch (err) {
             console.error("Prize media delete error:", err);
             setPrize(previousPrize);
@@ -1173,7 +1153,7 @@ export default function PackCreator({ pack, setView, user, setError }) {
             };
 
             if (persistedPackId) {
-                await updateDoc(getPackRef(persistedPackId), { ...packData, categories: deleteField() });
+                await persistPack(getPackRef(persistedPackId), { ...packData, categories: deleteField() });
             } else {
                 const packsRef = collection(db, 'artifacts', appId, 'public', 'data', 'packs');
                 const createdDoc = await addDoc(packsRef, {

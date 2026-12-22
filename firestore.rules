@@ -5,7 +5,59 @@ service cloud.firestore {
     function validTheme(data) {
       return !('themeId' in data) || data.themeId in ['default', 'halloween', 'music', 'cosmic', 'cinema', 'winter', 'arcade'];
     }
+    function canClone(appId) {
+      return isGoogleUser()
+        && get(/databases/$(database)/documents/artifacts/$(appId)/users/$(request.auth.uid)).data.get('canClonePacks', false) == true;
+    }
+
+    function validClone(appId, data) {
+      let source = get(/databases/$(database)/documents/artifacts/$(appId)/public/data/packs/$(data.cloneSourceId)).data;
+      return canClone(appId) && data.isPublic == false && source.isPublic == true
+        && source.ownerId != request.auth.uid;
+    }
+
+    match /artifacts/{appId}/public/data/sharedMedia/{fileId} {
+      function joining(data) {
+        let id = data.changedPackId;
+        let copy = getAfter(/databases/$(database)/documents/artifacts/$(appId)/public/data/packs/$(id)).data;
+        let source = get(/databases/$(database)/documents/artifacts/$(appId)/public/data/packs/$(copy.cloneSourceId)).data;
+        return canClone(appId) && copy.ownerId == request.auth.uid
+          && !exists(/databases/$(database)/documents/artifacts/$(appId)/public/data/packs/$(id))
+          && source.isPublic == true && source.ownerId != request.auth.uid
+          && data.status == 'active' && data.members[id] == request.auth.uid
+          && data.members[copy.cloneSourceId] == source.ownerId
+          && (resource != null || (data.originalPackId == copy.cloneSourceId && data.members.size() == 2));
+      }
+      function leaving(data) {
+        let id = data.changedPackId;
+        return resource.data.members[id] == request.auth.uid && !(id in data.members)
+          && ((data.members.size() > 0 && data.status == 'active')
+            || (data.members.size() == 0 && data.cleanupOwner == request.auth.uid
+              && data.status == (id == data.originalPackId ? 'pending' : 'manual')));
+      }
+      function cleanup() {
+        return resource.data.status == 'pending' && resource.data.members.size() == 0
+          && resource.data.cleanupOwner == request.auth.uid;
+      }
+      allow get: if isGoogleUser() && (resource == null
+        || request.auth.uid in resource.data.members.values()
+        || resource.data.get('cleanupOwner', '') == request.auth.uid || canClone(appId) || isAdmin(appId));
+      allow list: if isAdmin(appId);
+      allow create: if isGoogleUser() && joining(request.resource.data);
+      allow update: if isGoogleUser() && (
+        (resource.data.status == 'active'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+            ['members','changedPackId','updatedAt','status','cleanupOwner','reason'])
+          && request.resource.data.members.diff(resource.data.members).affectedKeys().hasOnly([request.resource.data.changedPackId])
+          && ((request.resource.data.changedPackId in resource.data.members && leaving(request.resource.data))
+            || (!(request.resource.data.changedPackId in resource.data.members) && joining(request.resource.data))))
+        || (cleanup() && request.resource.data.status == 'failed'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['updatedAt','status','reason'])));
+      allow delete: if isGoogleUser() && cleanup();
+    }
+
     match /artifacts/{appId}/public/data/packs/{packId} {
+      allow get: if isGoogleUser() && resource == null;
       allow read: if isAdmin(appId)
         || (
           isGoogleUser()
@@ -16,9 +68,11 @@ service cloud.firestore {
         );
       allow create: if isGoogleUser()
         && request.resource.data.ownerId == request.auth.uid
+        && (!('cloneSourceId' in request.resource.data) || validClone(appId, request.resource.data))
         && validTheme(request.resource.data);
       allow update: if isGoogleUser()
         && resource.data.ownerId == request.auth.uid
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['cloneSourceId'])
         && request.resource.data.ownerId == request.auth.uid
         && validTheme(request.resource.data);
       allow delete: if isGoogleUser()
