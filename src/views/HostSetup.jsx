@@ -11,10 +11,13 @@ import { getPackAnalyticsSummary, trackEvent } from '../services/analytics';
 import { useLanguage } from '../useLanguage';
 import { createRoom } from '../actions/roomActions';
 import { createHistoryItem } from '../actions/gameActions';
+import { usePackStats } from '../hooks/usePackStats';
+import { PackNumbers, StatsRetry } from '../components/PackStatistics';
+import { statsEnabled } from '../services/packStats';
 
 const sortPacksByUpdatedAt = (packs) => packs.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
 
-function PackCard({ pack, onStartRoom, onPreviewPack, t }) {
+function PackCard({ pack, stats, onStartRoom, onPreviewPack, t }) {
     return (
         <div className="flex flex-col rounded-xl border border-slate-600 bg-slate-800 p-5 transition-colors hover:border-purple-500">
             <div className="mb-1 flex items-start justify-between gap-2">
@@ -38,12 +41,14 @@ function PackCard({ pack, onStartRoom, onPreviewPack, t }) {
                     questions: getAllQuestions(pack).length
                 })}
             </p>
+            <PackNumbers data={stats} />
             <p className="mb-4 text-xs text-slate-500">
                 {t('byAuthor', { author: pack.ownerEmail || t('unknownAuthor') })}
             </p>
             <button
+                disabled={!onStartRoom}
                 onClick={() => onStartRoom(pack)}
-                className="mt-auto flex w-full items-center justify-center gap-2 rounded-lg bg-purple-600 py-2 font-bold hover:bg-purple-500"
+                className="mt-auto flex w-full items-center justify-center gap-2 rounded-lg bg-purple-600 py-2 font-bold enabled:hover:bg-purple-500 disabled:opacity-50"
             >
                 <Play size={18} /> {t('startRoom')}
             </button>
@@ -51,7 +56,17 @@ function PackCard({ pack, onStartRoom, onPreviewPack, t }) {
     );
 }
 
-function PackSection({ id, title, packs, isCollapsed, emptyMessage, onToggle, onStartRoom, onPreviewPack, onCreatePack, t }) {
+const sortOptions = [
+    ['updated', 'recentPacks'],
+    ['plays', 'mostPlayed'],
+    ['likes', 'mostLiked']
+];
+
+function PackSection({ id, title, packs, statistics, isCollapsed, emptyMessage, onToggle, onStartRoom, onPreviewPack, onCreatePack, t }) {
+    const [sort, setSort] = useState('updated');
+    const { stats, failed, retry } = statistics;
+    const ordered = stats && sort !== 'updated' ? [...packs].sort((a, b) =>
+        (stats.get(b.id)?.[sort] ?? -1) - (stats.get(a.id)?.[sort] ?? -1)) : packs;
     const toggleLabel = isCollapsed ? t('expandPackSection', { section: title }) : t('collapsePackSection', { section: title });
 
     return (
@@ -75,6 +90,20 @@ function PackSection({ id, title, packs, isCollapsed, emptyMessage, onToggle, on
 
             {!isCollapsed && (
                 <div className="border-t border-slate-700 p-5">
+                    {id === 'shared' && statsEnabled && packs.length > 0 && (
+                        <div role="group" aria-label={t('sortPacks')}
+                            className="mb-4 ml-auto grid gap-1 rounded-xl border border-slate-700 bg-slate-900 p-1 sm:w-fit sm:grid-flow-col">
+                            {sortOptions.map(([value, label]) => (
+                                <button key={value} type="button" aria-pressed={sort === value}
+                                    onClick={() => setSort(value)} disabled={!stats && value !== 'updated'}
+                                    className={'rounded-lg px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-300 disabled:opacity-50 ' +
+                                        (sort === value ? 'bg-purple-600 text-white' : 'text-slate-300 enabled:hover:bg-slate-800 enabled:hover:text-white')}>
+                                    {t(label)}
+                                </button>
+                            ))}
+                        </div>
+                    )}
+                    {failed && <StatsRetry retry={retry} />}
                     {packs.length === 0 ? (
                         <div className="rounded-xl border-2 border-dashed border-slate-700 p-8 text-center">
                             <p className="mb-4 text-slate-400">{emptyMessage}</p>
@@ -89,8 +118,8 @@ function PackSection({ id, title, packs, isCollapsed, emptyMessage, onToggle, on
                         </div>
                     ) : (
                         <div className="grid gap-4 md:grid-cols-2">
-                            {packs.map((pack) => (
-                                <PackCard key={pack.id} pack={pack} onStartRoom={onStartRoom} onPreviewPack={onPreviewPack} t={t} />
+                            {ordered.map((pack) => (
+                                <PackCard key={pack.id} pack={pack} stats={stats?.get(pack.id)} onStartRoom={onStartRoom} onPreviewPack={onPreviewPack} t={t} />
                             ))}
                         </div>
                     )}
@@ -100,15 +129,17 @@ function PackSection({ id, title, packs, isCollapsed, emptyMessage, onToggle, on
     );
 }
 
-export default function HostSetup({ setView, user, setCurrentRoomCode, onCreatePack }) {
+export default function HostSetup({ setView, user, profile, onRetryProfile, setCurrentRoomCode, onCreatePack }) {
     const { t } = useLanguage();
     const [ownedPacks, setOwnedPacks] = useState([]);
     const [sharedPacks, setSharedPacks] = useState([]);
     const [loading, setLoading] = useState(true);
     const creatingRoomRef = useRef(false);
-    const [hostName, setHostName] = useState(() => t('hostLabel'));
+    const profileReady = profile && !profile.error;
     const [collapsedSections, setCollapsedSections] = useState({ owned: false, shared: false });
     const [packPreview, setPackPreview] = useState(null);
+    const ownedStats = usePackStats(ownedPacks, collapsedSections.owned);
+    const sharedStats = usePackStats(sharedPacks, collapsedSections.shared);
 
     useEffect(() => {
         const fetchPacks = async () => {
@@ -203,7 +234,8 @@ export default function HostSetup({ setView, user, setCurrentRoomCode, onCreateP
     };
 
     const handleStartRoom = async (pack) => {
-        if (creatingRoomRef.current) return;
+        if (creatingRoomRef.current || !profileReady) return;
+        const hostName = (profile.username?.trim() || user.displayName?.trim() || user.email?.split('@')[0] || t('hostLabel')).slice(0, 18);
 
         const roomData = {
             hostId: user.uid,
@@ -263,18 +295,11 @@ export default function HostSetup({ setView, user, setCurrentRoomCode, onCreateP
                 <h2 className="text-3xl font-bold">{t('hostGame')}</h2>
             </div>
 
-            <div className="bg-slate-800 p-6 rounded-xl border border-slate-700 mb-8">
-                <label className="block text-sm font-medium text-slate-400 mb-2">{t('yourHostName')}</label>
-                <input
-                    type="text"
-                    value={hostName}
-                    onChange={(e) => setHostName(e.target.value)}
-                    maxLength={18}
-                    className="w-full bg-slate-900 border border-slate-600 rounded-lg p-3 text-white outline-none"
-                />
-            </div>
-
-            <h3 className="text-xl font-bold mb-4 text-slate-300">{t('selectQuestionPack')}</h3>
+            {!profile && <p role="status" className="mb-4 text-slate-400">{t('profileLoading')}</p>}
+            {profile?.error && <div role="alert" className="mb-4 text-amber-200">
+                {t('profileLoadFailed')}{' '}
+                <button type="button" onClick={onRetryProfile} className="font-bold underline">{t('gameDataRetry')}</button>
+            </div>}
 
             {loading ? (
                 <div className="text-center p-8 text-slate-500 animate-pulse">{t('loadingPacks')}</div>
@@ -284,10 +309,11 @@ export default function HostSetup({ setView, user, setCurrentRoomCode, onCreateP
                         id="owned"
                         title={t('myQuestionPacks')}
                         packs={ownedPacks}
+                        statistics={ownedStats}
                         isCollapsed={collapsedSections.owned}
                         emptyMessage={t('noOwnedPacksForHosting')}
                         onToggle={toggleSection}
-                        onStartRoom={handleStartRoom}
+                        onStartRoom={profileReady ? handleStartRoom : null}
                         onPreviewPack={handlePreviewPack}
                         onCreatePack={onCreatePack}
                         t={t}
@@ -296,10 +322,11 @@ export default function HostSetup({ setView, user, setCurrentRoomCode, onCreateP
                         id="shared"
                         title={t('sharedQuestionPacks')}
                         packs={sharedPacks}
+                        statistics={sharedStats}
                         isCollapsed={collapsedSections.shared}
                         emptyMessage={t('noSharedPacks')}
                         onToggle={toggleSection}
-                        onStartRoom={handleStartRoom}
+                        onStartRoom={profileReady ? handleStartRoom : null}
                         onPreviewPack={handlePreviewPack}
                         t={t}
                     />
@@ -307,6 +334,7 @@ export default function HostSetup({ setView, user, setCurrentRoomCode, onCreateP
             )}
             {packPreview && (
                 <PackThemesDialog preview={packPreview} cloneState={cloneState}
+                    stats={ownedStats.stats?.get(packPreview.sourceId) ?? sharedStats.stats?.get(packPreview.sourceId)}
                     onClone={allowedUser === user.uid && packPreview.destination ? handleClone : null}
                     onClose={() => { if (!cloning.current) setPackPreview(null); }} t={t} />
             )}

@@ -8,6 +8,7 @@ import { db } from '../firebase';
 import { getRoomByCode } from '../actions/roomActions';
 import { trackEvent } from '../services/analytics';
 import { useLanguage } from '../useLanguage';
+import { statsEnabled } from '../services/packStats';
 
 export default function JoinRoom({ initialCode = '', setView, user, username, setCurrentRoomCode, setError, onCodeConsumed }) {
     const { t } = useLanguage();
@@ -169,6 +170,7 @@ export default function JoinRoom({ initialCode = '', setView, user, username, se
                                 maxLength={18}
                                 className="w-full bg-slate-900 border border-slate-600 rounded-lg p-3 text-white outline-none focus:border-blue-500"
                             />
+                            {statsEnabled && !isSpectatorPreview && <p className="mt-2 text-xs text-slate-400">{t('recordNicknameNotice')}</p>}
                         </div>
                         <button
                             type="submit"

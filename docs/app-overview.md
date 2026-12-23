@@ -128,14 +128,22 @@ New arrivals after the lobby view the game as spectators. Existing participants 
 
 The main menu account area also opens **My Profile** for the signed-in user. A saved
 username (1–18 characters after trimming surrounding whitespace, not necessarily
-unique) appears on the menu and prefills the editable join-game nickname. Hosting
-still defaults to the localized Host label. Saving a username leaves existing room
+unique) appears on the menu and prefills the editable join-game nickname. New rooms
+use the host's profile name automatically. Saving a username leaves existing room
 names and historical results unchanged. The profile shows one best saved achievement
 per earned type: the highest value, or smallest positive gap for closest-late awards.
 Equal values keep the most recent game, with game ID breaking date ties. Other
 occurrences remain stored but hidden. Each displayed award includes its value, completion
 dates, and stable game-results links. It has no performance recap or charts; older
 games without saved awards are not backfilled.
+
+## Pack records and game show feedback
+
+Spectators can see a finished game's record banner on the results screen, including via shared links. The banner shows the new score and any previous score without a Like button.
+
+When the statistics Worker is configured, hosts can sort shared packs by recent updates, plays or likes. Owned packs stay ordered by most recent update. Each pack has one lifetime contestant record. Cards and the lobby show the highest score. The pack preview also shows the holder’s nickname. Hosts and contestants can like a pack after a qualifying explicit finish. Existing pack access and gameplay remain independent of the statistics service.
+
+Confirmed gameplay events drive score feedback, changes in rank and celebrations. Preserve gameplay timing and reduced motion. See the [gameplay reference](gameplay-reference.md) and [Worker guide](../pack-stats-worker/README.md).
 
 ## Question packs
 

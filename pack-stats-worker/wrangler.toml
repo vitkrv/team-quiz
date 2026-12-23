@@ -1,0 +1,6 @@
+name = "cortex-rush-pack-stats"
+main = "worker.js"
+compatibility_date = "2026-05-18"
+
+[triggers]
+crons = ["* * * * *"]

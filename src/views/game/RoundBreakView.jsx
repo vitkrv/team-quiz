@@ -5,7 +5,7 @@ import { getStandingsEntries } from '../../utils/gameResults';
 import { useLanguage } from '../../useLanguage';
 import HoldToConfirmButton from '../../components/HoldToConfirmButton';
 
-export default function RoundBreakView({ room, roomRef, isHost, actor }) {
+export default function RoundBreakView({ room, roomRef, isHost, actor, live }) {
     const { t } = useLanguage();
     const [pending, setPending] = useState(false);
     const [error, setError] = useState('');
@@ -23,9 +23,10 @@ export default function RoundBreakView({ room, roomRef, isHost, actor }) {
     return <section className="m-auto w-full max-w-xl space-y-6 rounded-2xl border border-slate-700 theme-border bg-slate-900/90 theme-surface p-6 text-center text-white theme-text">
         <h1 className="text-3xl font-black text-yellow-400 theme-accent">{t('roundComplete', { round: room.currentRoundIndex + 1 })}</h1>
         <h2 className="font-bold text-slate-300 theme-muted">{t('roundStandings')}</h2>
-        <ol className="space-y-2 text-left">
+        <ol className={`space-y-2 text-left ${live ? 'rush-round' : ''}`}>
             {getStandingsEntries(room.players)
-                .map(([id, player]) => <li key={id} className="flex justify-between gap-4 rounded-xl bg-slate-800 theme-raised p-3">
+                .map(([id, player], index) => <li key={id} style={{ animationDelay: Math.min(index, 8) * 55 + 'ms' }}
+                    className="flex justify-between gap-4 rounded-xl bg-slate-800 theme-raised p-3 first:ring-1 first:ring-amber-300/60">
                     <span className="break-words">{player.name}</span><strong className="shrink-0">{Number(player.score) || 0}</strong>
                 </li>)}
         </ol>

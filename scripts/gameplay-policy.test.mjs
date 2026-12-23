@@ -1,6 +1,8 @@
 import { stripPendingCategories } from '../src/utils/packSerialization.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { emptyStats, evaluateGame, projectGame } from '../src/utils/packStatistics.js';
+import { gameMoments, scoreAt, soleLeader } from '../src/utils/gameMoments.js';
 import { getTransitionBlockReason as block, projectAnswerScore } from '../src/utils/gameTransitionPolicy.js';
 import { createGameplayDiagnostics } from '../src/utils/gameplayDiagnostics.js';
 import { moveTextAnswer, createTextAnswerRound, normalizeTextAnswer, pickNextTextAnswerPlayer, projectTextAnswerScore, textAnswerBlockReason, validTextPoints } from '../src/utils/textAnswerPolicy.js';
@@ -9,6 +11,94 @@ import { bulkTextAnswerBlockReason, textAssessmentDecision, textAssessmentShortc
 import { compareHistoryEvents } from '../src/utils/scoreHistory.js';
 import { getStandingsEntries } from '../src/utils/gameResults.js';
 import { createMinigameQueue, parseMinigameUrl, readMinigameAnswer, usesMinigame } from '../src/utils/minigame.js';
+
+test('score counters ease out in whole points and land on the exact total after two seconds', () => {
+    for (const direction of [1, -1]) {
+        const change = { from: -400 * direction, to: 400 * direction, start: 100 };
+        assert.equal(scoreAt(change, 100), change.from);
+        assert.equal(scoreAt(change, 1100), 300 * direction);
+        assert.equal(scoreAt(change, 2099), 399 * direction);
+        assert.equal(scoreAt(change, 2100), change.to);
+        assert.equal(scoreAt(change, 3500), change.to);
+    }
+});
+
+const completed = {
+    status: 'finished', hostId: 'host', packId: 'cinema', dataVersion: 2,
+    players: { host: { score: 99999 }, a: { name: 'Олена', score: -10 }, b: { name: 'V', score: -20 } },
+    roundCount: 3, currentRoundIndex: 2, questionStates: { q1: 'done', q2: 'done', q3: 'done' }
+};
+
+test('pack eligibility uses explicit finish and the original nonempty board across rounds', () => {
+    for (const status of ['lobby', 'playing', 'round_break']) {
+        assert.equal(evaluateGame({ ...completed, status }).play, false);
+    }
+    for (const questionStates of [{}, { q1: 'available' }, null]) {
+        assert.equal(evaluateGame({ ...completed, questionStates }).play, false);
+    }
+    assert.equal(evaluateGame({ ...completed, players: { host: {} } }).play, false);
+    assert.equal(evaluateGame({ ...completed, packId: 'invalid/id' }).play, false);
+    for (const extra of [{ currentRoundIndex: 1 }, { questionStates: { q1: 'done', q2: 'available' } },
+        { activeQuestionId: 'q1' }, { dataVersion: 1, pack: { categories: [{ questions: [{ id: 'missing' }] }] } }]) {
+        assert.deepEqual(evaluateGame({ ...completed, ...extra }), { play: true, reason: 'partialBoard' });
+    }
+    // Skips and judged questions both have a done marker.
+    assert.deepEqual(evaluateGame(completed).candidate, { name: 'Олена', score: -10 });
+    assert.equal(evaluateGame({ ...completed, trueCompetitiveMode: true }).candidate.score, -10);
+});
+
+test('host corrections, ties and incomplete historical scores', () => {
+    const tied = { ...completed, players: { ...completed.players, b: { name: 'V', score: -10 } } };
+    assert.equal(evaluateGame(tied).reason, 'unresolvedTie');
+    assert.equal(evaluateGame({ ...tied, tieBreaker: { championId: 'b' } }).candidate.name, 'V');
+    const corrected = { ...completed, players: { ...completed.players, a: { name: 'A', score: 0 } } };
+    assert.equal(evaluateGame(corrected).candidate.score, 0);
+    for (const invalid of [{ name: 'A' }, { score: 20 }, { name: 'A', score: 0.5 }]) {
+        const result = evaluateGame({ ...completed, players: { ...completed.players, a: invalid } });
+        assert.ok(result.play && !result.candidate);
+    }
+    const base = projectGame(emptyStats(), evaluateGame(completed), 'b', '2026-01-02');
+    assert.equal(base.outcome.previousScore, null);
+    assert.equal(base.totals.record.score, -10);
+    for (const [time, winner] of [['2026-01-01', 'c'], ['2026-01-03', 'b'], [null, 'b']]) {
+        const next = projectGame(base.totals, evaluateGame(completed), 'c', time);
+        assert.equal(next.totals.record.gameId, winner);
+        assert.equal(next.outcome.improved, false);
+    }
+    assert.equal(projectGame(base.totals, evaluateGame(corrected), 'a', null).outcome.improved, true);
+});
+
+test('game show effects distinguish a confirmed buzz, verdict, correction and rank change', () => {
+    const base = { activeQuestionId: 'q', players: { a: { score: 0 }, b: { score: 100 } } };
+    const buzz = { ...base, buzzedPlayerId: 'a' };
+    assert.equal(gameMoments(null, buzz), null);
+    assert.equal(gameMoments(base, buzz).buzz, 'a');
+    assert.equal(gameMoments(buzz, { ...buzz }), null);
+    const correct = { ...buzz, answerRevealed: true, players: { ...buzz.players, a: { score: 200 } } };
+    const hit = gameMoments(buzz, correct);
+    assert.deepEqual(hit.changes.get('a'), { verdict: 'hit', delta: 200 });
+    assert.equal(hit.crown, 'a');
+    assert.equal(soleLeader({ a: { score: 30 }, b: { score: 30 } }), null);
+    assert.deepEqual(gameMoments(buzz, { ...base, incorrectBuzzedIds: ['a'] }).changes.get('a'),
+        { verdict: 'miss', delta: 0 });
+    assert.deepEqual(gameMoments(correct, { ...correct, players: base.players }).changes.get('a'),
+        { verdict: null, delta: -200 });
+    assert.equal(gameMoments(correct, { ...correct, status: 'finished' }).entered, 'finished');
+    assert.equal(gameMoments(base, { ...base, status: 'round_break' }).entered, 'round_break');
+});
+
+test('bulk changes and surprise points appear only on fresh transitions', () => {
+    const players = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [i, { score: i }]));
+    const before = { players, activeQuestionId: 'q' };
+    const after = { ...before, players: Object.fromEntries(Object.keys(players).map(id => [id, { score: Number(id) + 100 }])),
+        textAnswerRound: { scoreDeltas: Object.fromEntries(Object.keys(players).map(id => [id, 100])) } };
+    assert.equal(gameMoments(before, after).changes.size, 20);
+    assert.equal(gameMoments(after, { ...after }), null);
+    const judged = { ...before, surpriseRound: { answererId: '0', judgeResult: 'correct' } };
+    assert.deepEqual(gameMoments(before, judged).changes.get('0'), { delta: 0, verdict: 'hit' });
+    const award = { ...judged, players: { ...players, 0: { score: 600 } } };
+    assert.deepEqual(gameMoments(judged, award).changes.get('0'), { delta: 600, verdict: null });
+});
 
 test('minigame URLs preserve puzzle settings and serialize only for Text Answer', () => {
     const url = 'https://games.example/puzzle?p=3#start';

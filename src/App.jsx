@@ -1,4 +1,5 @@
 import { clearResultHistoryCache } from './services/resultHistory';
+import { clearPackStatsCache } from './services/packStats';
 import ScreenBoundary from './components/ScreenBoundary';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
@@ -70,6 +71,10 @@ export default function App() {
     const profileUserIdRef = useRef(null);
     const currentProfile = profile?.userId === user?.uid ? profile : null;
     const username = currentProfile?.username || null;
+    const retryProfile = () => {
+        setProfile(null);
+        setProfileAttempt(value => value + 1);
+    };
     const [authReady, setAuthReady] = useState(false);
     const [language, setLanguage] = useState(() => normalizeLanguage(localStorage.getItem(LANGUAGE_CACHE_KEY)));
     const [view, setView] = useState('menu'); // menu, profile, createPack, managePacks, hostSetup, joinRoom, room
@@ -115,6 +120,7 @@ export default function App() {
         const unsubscribe = onAuthStateChanged(auth, (u) => {
             if (profileUserIdRef.current !== (u?.uid || null)) {
                 clearResultHistoryCache();
+                clearPackStatsCache();
                 setProfile(null);
                 profileUserIdRef.current = u?.uid || null;
             }
@@ -431,7 +437,7 @@ export default function App() {
 
             {view === 'profile' && <UserProfile key={user.uid} user={user} username={username}
                 profileLoading={!currentProfile} profileError={currentProfile?.error}
-                onRetryProfile={() => { setProfile(null); setProfileAttempt((value) => value + 1); }} setView={setView} />}
+                onRetryProfile={retryProfile} setView={setView} />}
 
             {view === 'createPack' && (
                 <PackCreator
@@ -454,6 +460,9 @@ export default function App() {
 
             {view === 'hostSetup' && (
                 <HostSetup
+                    key={user.uid}
+                    profile={currentProfile}
+                    onRetryProfile={retryProfile}
                     setView={setView}
                     user={user}
                     setCurrentRoomCode={handleSetCurrentRoomCode}
@@ -477,6 +486,8 @@ export default function App() {
             {view === 'room' && roomData && (
                 <GameRoom
                     room={roomData}
+                    confirmation={roomSync.status !== 'synced' || roomSnapshot?.metadata.fromCache
+                        ? 'reset' : roomSync.data !== roomData || roomSnapshot?.metadata.hasPendingWrites ? 'waiting' : 'live'}
                     roomCode={currentRoomCode}
                     user={user}
                     onPrepareRoomExit={handlePrepareRoomExit}

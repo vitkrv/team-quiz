@@ -745,3 +745,91 @@ input {
 [data-pack-custom="true"] .theme-prize-frame { background: var(--theme-surface); border: 2px solid var(--theme-accent); border-radius: 1rem; padding: 1rem; }
 
 [data-pack-custom="true"] .theme-surprise-heading { color: var(--theme-surprise-heading, var(--theme-accent)); }
+
+/* Live effects are decorative. Keep actions, focus and timer layout independent. */
+.rush-buzz { outline: 2px solid #fcd34d; outline-offset: 2px; }
+.rush-winner { background: radial-gradient(ellipse at center, #fbbf2426, transparent 70%); }
+.rush-confetti { display: none; }
+.rush-personal { transform: translateY(30cqh); }
+@keyframes rush-personal-rise {
+    0% { opacity: 0; transform: translateY(50cqh) scale(.8); }
+    14% { opacity: 1; transform: translateY(43cqh) scale(1.05); }
+    32% { transform: translateY(39cqh); }
+    72% { opacity: 1; }
+    100% { opacity: 0; transform: translateY(25cqh) scale(.94); }
+}
+@keyframes rush-score-tint {
+    0%, 28% { opacity: 1; }
+    75% { opacity: .55; }
+    100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .rush-personal { animation: rush-personal-rise 1.5s linear both; }
+    .rush-score-tint { animation: rush-score-tint 2s ease-out both; }
+    .rush-buzz { animation: rush-ring 620ms ease-out 2; }
+    .rush-crown { animation: rush-pop 420ms ease-out; }
+    .rush-points { animation: rush-rise 1400ms ease-out both; }
+    .rush-miss { animation: rush-shake 300ms ease-out; }
+    .rush-round li { animation: rush-place 360ms ease-out both; }
+    .rush-winner { animation: rush-pop 620ms ease-out; }
+    .rush-winner svg { animation: rush-shine 1100ms ease-out; }
+    .rush-record { animation: rush-pop 480ms ease-out, rush-ring 850ms 300ms ease-out; }
+    .rush-heart { position: relative; animation: rush-pop 350ms ease-out; }
+    .rush-heart::after, .rush-hit .rush-points::after {
+        content: '';
+        position: absolute;
+        pointer-events: none;
+        top: 50%;
+        left: 50%;
+        width: 4px;
+        height: 4px;
+        border-radius: 50%;
+        box-shadow: 0 -22px, 15px -15px, 22px 0, 15px 15px, 0 22px, -15px 15px, -22px 0, -15px -15px;
+        color: #fda4af;
+        animation: rush-burst 440ms ease-out both;
+    }
+    .rush-hit .rush-points::after { color: #6ee7b7; }
+    .rush-confetti { display: block; }
+    .rush-confetti i {
+        position: absolute;
+        top: -16px;
+        width: 7px;
+        height: 13px;
+        border-radius: 2px;
+        animation: rush-fall 2s ease-in both;
+    }
+}
+@keyframes rush-ring {
+    from { box-shadow: 0 0 0 0 #fcd34da6; }
+    to { box-shadow: 0 0 0 12px #fcd34d00; }
+}
+@keyframes rush-pop {
+    0% { transform: scale(.8); opacity: .45; }
+    55% { transform: scale(1.055); }
+    100% { transform: scale(1); opacity: 1; }
+}
+@keyframes rush-shine {
+    30% { transform: rotate(-9deg); filter: drop-shadow(0 0 20px #fcd34d); }
+    60% { transform: rotate(6deg); }
+}
+@keyframes rush-burst {
+    from { transform: scale(.35); opacity: 1; }
+    to { transform: scale(1.45); opacity: 0; }
+}
+@keyframes rush-rise {
+    from { transform: translateY(8px) scale(.9); }
+    20%, 76% { transform: translateY(0); opacity: 1; }
+    to { transform: translateY(-10px); opacity: 0; }
+}
+@keyframes rush-shake {
+    20%, 60% { transform: translateX(-4px); }
+    40%, 80% { transform: translateX(4px); }
+}
+@keyframes rush-place {
+    from { opacity: .25; transform: translateY(10px); }
+    to { opacity: 1; transform: none; }
+}
+@keyframes rush-fall {
+    from { transform: translate3d(0,0,0) rotate(0); }
+    to { transform: translate3d(var(--drift),105vh,0) rotate(640deg) rotateX(540deg); }
+}

@@ -31,8 +31,8 @@ pack tile in Create Game. This shows the pack name, author, counts, and theme na
 grouped by round, without question/answer content or media. Previewing does not
 create a room or select a pack for play.
 
-1. The host creates a room from an owned or public pack. New lobbies store pack display metadata; scores begin at zero and the host has a crown avatar.
-2. Contestants join using the six-digit code or join link. Names are limited to 18 characters. A saved profile username prefills the editable nickname; otherwise the Google display name or email prefix is used. The host name still defaults to the localized Host label. Profile edits do not rename existing room entries or historical records. New contestants receive an unused animal avatar; an existing participant can retain their avatar and score.
+1. The host creates a room from an owned or public pack once the profile loads. The host entry and creation history automatically use the saved username, falling back to the Google display name, email prefix or localized Host label. New lobbies store pack display metadata. Scores begin at zero and the host has a crown avatar.
+2. Contestants join using the six-digit code or join link. Names are limited to 18 characters. A saved profile username prefills the editable nickname. Otherwise the Google display name or email prefix is used. Profile edits do not rename existing room entries or historical records. New contestants receive an unused animal avatar and returning participants can retain their avatar and score.
 3. The lobby allows 20 contestants plus one host. A contestant can explicitly leave the lobby, removing their entry.
 4. Only the host can change competitive mode, and only while the room remains in the lobby.
 5. The start control requires at least one contestant. For new rooms, starting freezes the latest saved pack in a separate immutable version and initializes its questions as `available`. A missing, inaccessible or invalid pack leaves the room in the lobby. A random non-host contestant receives the first selection turn.
@@ -439,6 +439,35 @@ Quiz scores remain unchanged. Final standings place the tie-breaker champion fir
 The host can end the game early from a board that still has questions, using hold-to-confirm. This goes directly to finished results without requiring a tie-breaker. Without a recorded champion, the first entry in the score-sorted list is highlighted as winner; an early finish with tied top scores therefore does not guarantee a uniquely resolved winner.
 
 The host is excluded from final standings. A finished game counts as having defined results. Results can also be defined before `finished` when the room is `playing`, all questions are done, no question/reveal is active, and there is either no top-score tie or a recorded champion. A non-participant opening a `?game=` link can see those defined results.
+
+### Lifetime records, plays and likes
+
+With the [statistics Worker](../pack-stats-worker/README.md) enabled, Create Game offers Recently updated, Most played and Most liked buttons only for shared packs. Owned packs stay in recently updated order. An unavailable summary does not mean zero plays. Pack selection, final standings and game completion remain available if the Worker fails.
+
+| Saved result | Play count | Who can like | Record |
+| --- | --- | --- | --- |
+| Lobby, abandoned game or shared results before explicit finish | Unchanged | Nobody from that game | Unchanged |
+| Finished with no contestant or no question marked done | Unchanged | Nobody from that game | Unchanged |
+| Finished early after a done question | One play | Host and contestants | Unchanged |
+| Finished with all rounds done | One play | Host and contestants | Highest valid contestant score |
+
+Skip marks a question done. This also applies to an entirely skipped board. The same game counts once even if a finish is retried or imported later. One account can have one active like per pack across games. Pressing the heart again removes it. Spectators and people who only open a link cannot vote.
+
+Both scoring modes contribute to one record. Compare final signed totals, including host edits and custom awards. Exclude the host. The RPS champion identifies the holder in a tied game without changing points. A matching score in a later game leaves the earlier holder in place. Prefer a reliable server finish time, then stable game ID for equal or unavailable times. Incomplete historical data can prevent a record without invalidating the play.
+
+Cards and the lobby show the highest score. Only the pack preview pairs it with the original nickname, without an avatar. Cards and previews show plays and hide the likes label and heart when the count is zero. Publishing a private pack exposes the lifetime record on the pack. Edits preserve the record even when the point total becomes harder to beat. Cloning starts a separate history. The host can adjust scores, so the record reflects the saved game and is not independently verified.
+
+After the room finish is confirmed, the host requests processing and contestants check the saved result. A pending result shows a progress message while the app checks for completion. Temporary room sync changes preserve the confirmed record and like state. A failed host notification also triggers a status check in case processing already succeeded.
+
+Signed-in spectators, including shared results viewers, see a read-only banner when a finished game sets a first or improved pack record. It shows the score and any previous score, including for private-pack games. Spectators see no like control, loading message or placeholder. Only hosts and contestants can like the pack.
+
+### Live feedback
+
+A confirmed buzz highlights the winner. Ordinary judgments show a green check or a red cross, with a signed change only when points actually change. Surprise points wait for the award. Host edits display the change without a verdict. Standings move when ranks change, and only a sole leader gets the crown. Round breaks reveal the standings. Results spotlight the winner and celebrate a confirmed first or improved record. A heart burst confirms a like.
+
+For each confirmed score change, the affected contestant sees the signed amount rise through the bottom quarter of the play area and fade out over 1.5 seconds. The leaderboard highlights the entire card green for a gain or red for a loss and counts toward the new total in whole points over two seconds, slowing near the end. Rankings use the actual score immediately. A second change continues from the displayed value.
+
+Initial loads and reconnects establish the current state without replaying past events. Reduced motion shows the final score immediately with static cues. Effects never delay controls, the buzz window or the answer timer.
 
 ## 8. Review checks for future changes
 

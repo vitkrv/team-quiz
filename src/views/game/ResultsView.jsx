@@ -1,9 +1,11 @@
 import ResultsRecap from './ResultsRecap';
+import { ResultStatistics } from '../../components/PackStatistics';
+import { WinnerConfetti } from '../../components/GameEffects';
 import { Trophy } from 'lucide-react';
 import { useLanguage } from '../../useLanguage';
 import { getStandingsEntries } from '../../utils/gameResults';
 
-export default function ResultsView({ room, gameId, leaveRoom }) {
+export default function ResultsView({ room, gameId, leaveRoom, statsMode, confirmed, live }) {
     const { t } = useLanguage();
     const championId = room.tieBreaker?.championId || null;
     const playerEntries = getStandingsEntries(room.players, championId);
@@ -18,8 +20,9 @@ export default function ResultsView({ room, gameId, leaveRoom }) {
                 {t('gameOver')}
             </h1>
 
+            {live && winner && <WinnerConfetti />}
             {winner ? (
-                <div className="flex w-full max-w-2xl min-w-0 flex-col items-center mb-8 animate-in slide-in-from-bottom-10 duration-700">
+                <div className={'relative flex w-full max-w-2xl min-w-0 flex-col items-center mb-8 ' + (live ? 'rush-winner' : '')}>
                     <div className="flex items-center gap-4 mb-3">
                         <Trophy size={64} className="text-yellow-400 theme-accent drop-shadow-[0_0_30px_rgba(250,204,21,0.5)]" />
                         <div className="h-14 w-14 rounded-full bg-slate-800 theme-surface border border-slate-700 theme-border flex items-center justify-center text-4xl shadow-lg shadow-black/30">
@@ -33,6 +36,7 @@ export default function ResultsView({ room, gameId, leaveRoom }) {
                 <div className="text-2xl text-slate-400 theme-muted mb-16">{t('noPlayersParticipated')}</div>
             )}
 
+            {statsMode && <ResultStatistics key={'stats-' + gameId} gameId={gameId} packId={room.packId} mode={statsMode} confirmed={confirmed} live={live} />}
             <div className="w-full max-w-2xl bg-slate-800 theme-surface rounded-2xl border border-slate-700 theme-border p-4 md:p-6 mb-6">
                 <h3 className="text-xl font-bold text-slate-400 theme-muted mb-4 uppercase tracking-widest text-center">{t('finalStandings')}</h3>
                 <div className="space-y-2">
@@ -58,7 +62,7 @@ export default function ResultsView({ room, gameId, leaveRoom }) {
                 </div>
             </div>
 
-            {room.recapVersion === 1 && <ResultsRecap key={gameId} room={room} gameId={gameId} playerEntries={playerEntries} />}
+            {room.recapVersion === 1 && <ResultsRecap key={'recap-' + gameId} room={room} gameId={gameId} playerEntries={playerEntries} />}
 
             <button
                 onClick={leaveRoom}

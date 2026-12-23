@@ -399,4 +399,309 @@ await check('subscription hook: stable data across metadata/status updates, grou
         assert.equal(controllers[0].disposed, true); assert.equal(controllers[1].disposed, true);
     } finally { h.dispose(); delete globalThis.__performanceTest; }
 });
+await check('game show feedback: ignore local writes and reconnects, animate each confirmed transition once', async () => {
+    const h = hookHarness();
+    globalThis.__momentTest = h;
+    h.globals.window.matchMedia = () => ({ matches: false });
+    try {
+        const { default: useGameMoments } = await bundleHook('src/hooks/useGameMoments.js', {
+            react: 'export const { useRef, useState, useEffect, useLayoutEffect } = globalThis.__momentTest.react;'
+        });
+        const feedback = (room, status = 'live') => h.render(() => useGameMoments(room, status));
+        const render = (room, status) => feedback(room, status).moment;
+        const room = { status: 'playing', activeQuestionId: 'one', players: { a: { score: 0 } } };
+        const buzz = { ...room, buzzedPlayerId: 'a' };
+        assert.equal(render(room), null);
+        render(buzz, 'waiting');
+        assert.equal(render(buzz), null);
+        const event = render({ ...buzz });
+        assert.equal(event.buzz, 'a');
+        assert.equal(render(buzz), event);
+        h.advance(1500);
+        assert.equal(render(buzz), null);
+        const gain = { ...buzz, players: { a: { score: 800 } } };
+        feedback(gain, 'waiting');
+        assert.equal(feedback(gain).scores.size, 0);
+        assert.equal(feedback(gain).scores.get('a').from, 0);
+        h.advance(1000);
+        const loss = { ...buzz, players: { a: { score: -100 } } };
+        feedback(loss);
+        const change = feedback(loss).scores.get('a');
+        assert.equal(change.from, 700);
+        assert.equal(change.delta, -900);
+        assert.equal(change.to, -100);
+        h.advance(1999);
+        assert.equal(feedback(loss).scores.get('a'), change);
+        h.advance(1);
+        assert.equal(feedback(loss).scores.size, 0);
+        h.globals.window.matchMedia = () => ({ matches: true });
+        feedback(gain);
+        assert.equal(feedback(gain).scores.get('a').reduced, true);
+        render(buzz, 'reset');
+        const finished = { ...room, status: 'finished', players: { a: { score: 500 } } };
+        render(finished);
+        assert.equal(render(finished), null);
+        assert.equal(h.timers.size, 0);
+    } finally { h.dispose(); delete globalThis.__momentTest; }
+});
+await check('leaderboard: animate only the score, cancel frames on reset and respect reduced motion', async () => {
+    const h = hookHarness();
+    globalThis.__scoreTest = { ...h, jsxRuntime };
+    try {
+        const { LeaderboardScore, PersonalPoints } = await bundleHook('src/components/GameEffects.jsx', {
+            react: 'export const { useState, useLayoutEffect } = globalThis.__scoreTest.react;',
+            'react/jsx-runtime': 'export const { jsx, jsxs, Fragment } = globalThis.__scoreTest.jsxRuntime;',
+            'lucide-react': 'export const Check = () => null, X = Check;',
+            '../useLanguage': 'export const useLanguage = () => ({ t: (key, args) => args.score });'
+        }, { requestAnimationFrame: 'globalThis.__scoreTest.frame', cancelAnimationFrame: 'clearTimeout' });
+        globalThis.__scoreTest.frame = callback => setTimeout(callback, 20);
+        const render = (score, transition, confirmation = 'live') => h.render(() =>
+            LeaderboardScore({ score, transition, confirmation, t: (_, args) => args.score }).props.children);
+        const gain = { start: h.now(), from: 0, to: 800, delta: 800 };
+        assert.equal(render(0), 0);
+        assert.equal(render(800, null, 'waiting'), 0);
+        render(800, gain);
+        h.advance(1000);
+        assert.equal(render(800, gain), 700);
+        h.advance(1000);
+        assert.equal(render(800, gain), 800);
+        const loss = { start: h.now(), from: 800, to: 0, delta: -800 };
+        render(0, loss);
+        h.advance(1000);
+        assert.equal(render(0, loss), 100);
+        render(0, null, 'reset');
+        assert.equal(h.timers.size, 0);
+        const reduced = { ...gain, start: h.now(), reduced: true };
+        render(800, reduced);
+        assert.equal(render(800, reduced), 800);
+        assert.equal(h.timers.size, 0);
+        const popup = transition => renderToStaticMarkup(jsxRuntime.jsx(PersonalPoints, { transition }));
+        assert.match(popup(gain), /text-emerald-300.*\+800/);
+        assert.match(popup(loss), /text-red-300.*-800/);
+    } finally { h.dispose(); delete globalThis.__scoreTest; }
+});
+
+await check('pack summaries: preview-only nickname, zero likes, zero score and missing record', async () => {
+    globalThis.__packJsx = jsxRuntime;
+    try {
+        const { PackNumbers } = await bundleHook('src/components/PackStatistics.jsx', {
+            'react/jsx-runtime': 'export const { jsx, jsxs, Fragment } = globalThis.__packJsx;',
+            'lucide-react': 'export const Heart = () => "heart-icon", ArrowRight = () => null, Play = ArrowRight, Trophy = ArrowRight;',
+            '../hooks/usePackStats': 'export const useGameStats = () => ({});',
+            '../useLanguage': 'export const useLanguage = () => ({ t: (key, args) => key + (args?.score ?? args?.count ?? "") });'
+        });
+        const render = (variant, likes, record = { score: 0, name: 'Champion' }) =>
+            renderToStaticMarkup(jsxRuntime.jsx(PackNumbers, { data: { plays: 2, likes, record }, variant }));
+        for (const variant of ['card', 'preview']) {
+            assert.match(render(variant, 0), /statsPlays2/);
+            assert.doesNotMatch(render(variant, 0), /heart-icon|statsLikes/);
+            assert.match(render(variant, 1), /statsLikes1/);
+            assert.match(render(variant, 0), /scorePts0/);
+            assert.match(render(variant, 0, null), /noPackRecord/);
+        }
+        assert.match(render('preview', 1), /<bdi>Champion<\/bdi>/);
+        assert.ok(render('card', 0, { score: 37590 }).includes('scorePts37\u00a0590'));
+        assert.ok(render('preview', 1, { score: -1234567 }).includes('scorePts-1\u00a0234\u00a0567'));
+        assert.doesNotMatch(render('card', 1), /Champion/);
+        assert.doesNotMatch(render('lobby', 1), /Champion|statsLikes|statsPlays/);
+    } finally { delete globalThis.__packJsx; }
+});
+
+await check('pack statistics: development uses a same-origin proxy for reads and writes', async () => {
+    const originalFetch = globalThis.fetch;
+    const urls = [];
+    try {
+        const { requestStats } = await bundleHook('src/services/packStats.js', {
+            '../firebase': "export const auth = { currentUser: { getIdToken: async () => 'test' } }, appId = 'test';"
+        }, {
+            'import.meta.env.VITE_PACK_STATS_ENDPOINT': JSON.stringify('https://worker.invalid'),
+            'import.meta.env.DEV': 'true'
+        });
+        globalThis.fetch = async url => {
+            urls.push(url);
+            return { ok: true, json: async () => ({}) };
+        };
+        const { signal } = new AbortController();
+        await requestStats('packs/stats', signal, 'POST', { ids: ['a'] });
+        await requestStats('games/test/like', signal, 'PUT', { liked: true });
+        assert.deepEqual(urls, ['/api/stats/v1/packs/stats', '/api/stats/v1/games/test/like']);
+    } finally { globalThis.fetch = originalFetch; }
+});
+
+await check('pack discovery: share requests, expire after five minutes, retry misses and isolate users', async () => {
+    const originalFetch = globalThis.fetch, originalNow = Date.now;
+    const auth = { currentUser: { getIdToken: async () => 'first' } };
+    globalThis.__statsAuth = auth;
+    const calls = [];
+    let now = 0;
+    try {
+        const { loadPackStats, invalidatePackStats, clearPackStatsCache } = await bundleHook('src/services/packStats.js', {
+            '../firebase': "export const auth = globalThis.__statsAuth, appId = 'test';"
+        }, {
+            'import.meta.env.VITE_PACK_STATS_ENDPOINT': JSON.stringify('https://worker.invalid'),
+            'import.meta.env.DEV': 'false'
+        });
+        Date.now = () => now;
+        globalThis.fetch = async (url, options) => {
+            assert.equal(url, 'https://worker.invalid/v1/packs/stats');
+            const { ids } = JSON.parse(options.body);
+            calls.push(ids);
+            if (ids.includes('error')) return { ok: false };
+            const data = Object.fromEntries(ids.filter(id => id !== 'hidden').map(id => [id, { plays: calls.length }]));
+            return { ok: true, json: async () => data };
+        };
+        const [first, second] = await Promise.all([loadPackStats(['a', 'b']), loadPackStats(['b', 'c'])]);
+        assert.deepEqual(calls, [['a', 'b'], ['c']]);
+        assert.equal(first.get('b'), second.get('b'));
+        now = 299999;
+        assert.equal((await loadPackStats(['c', 'a'])).size, 2);
+        assert.equal(calls.length, 2);
+        invalidatePackStats('a');
+        await loadPackStats(['a', 'b']);
+        assert.deepEqual(calls.at(-1), ['a']);
+        now++;
+        await loadPackStats(['a', 'b']);
+        assert.deepEqual(calls.at(-1), ['b']);
+        assert.equal((await loadPackStats(['d', 'hidden'])).size, 1);
+        await loadPackStats(['hidden', 'd']);
+        assert.deepEqual(calls.at(-1), ['hidden']);
+        for (let i = 0; i < 2; i++) await assert.rejects(loadPackStats(['error']));
+        assert.equal(calls.length, 8);
+        auth.currentUser = { getIdToken: async () => 'second' };
+        assert.equal((await loadPackStats(['a'])).get('a').plays, 9);
+        const stale = loadPackStats(['late']);
+        invalidatePackStats('late');
+        assert.equal((await stale).size, 0);
+        assert.equal((await loadPackStats(['late'])).get('late').plays, 11);
+        const previous = loadPackStats(['logout']);
+        clearPackStatsCache();
+        await assert.rejects(previous, /Session changed/);
+    } finally {
+        globalThis.fetch = originalFetch;
+        Date.now = originalNow;
+        delete globalThis.__statsAuth;
+    }
+});
+
+await check('final screen: statistics and recap have distinct stable keys across sync and celebration updates', async () => {
+    globalThis.__resultsJsx = jsxRuntime;
+    try {
+        const { default: ResultsView } = await bundleHook('src/views/game/ResultsView.jsx', {
+            'react/jsx-runtime': 'export const { jsx, jsxs, Fragment } = globalThis.__resultsJsx;',
+            './ResultsRecap': 'export default function ResultsRecap() { return null; }',
+            '../../components/GameEffects': 'export const WinnerConfetti = () => null;',
+            '../../useLanguage': 'export const useLanguage = () => ({ t: key => key });',
+            '../hooks/usePackStats': 'export const useGameStats = () => globalThis.__resultStats;',
+            '../useLanguage': 'export const useLanguage = () => ({ t: key => key });',
+            'lucide-react': 'export const Trophy = () => null, Heart = Trophy, ArrowRight = Trophy, Play = Trophy;'
+        });
+        const room = { recapVersion: 1, packId: 'pack', players: { player: { name: 'Player', score: 5100 } } };
+        for (const statsMode of ['finish', 'status', 'record']) {
+            const spectator = statsMode === 'record';
+            let previousKeys;
+            for (const [live, confirmed, loaded] of [[false, false, false], [true, true, true], [false, false, true], [false, true, true]]) {
+                globalThis.__resultStats = { enabled: true, data: loaded ? { eligible: true, record: { score: 5100, previousScore: 1400 } } : null };
+                const view = ResultsView({ room, gameId: 'game', statsMode, live, confirmed });
+                const keys = view.props.children.filter(child => child?.key != null).map(child => child.key);
+                assert.equal(new Set(keys).size, keys.length, 'duplicate results section keys');
+                if (previousKeys) assert.deepEqual(keys, previousKeys);
+                previousKeys = keys;
+                const html = renderToStaticMarkup(view);
+                assert.equal(html.split('statsProcessing').length - 1, loaded || spectator ? 0 : 1);
+                assert.equal(html.split('newRecord').length - 1, loaded ? 1 : 0);
+                assert.equal(html.split('likePack').length - 1, loaded && !spectator ? 1 : 0);
+                if (live && loaded) assert.match(html, /rush-record/);
+            }
+        }
+        const spectatorView = () => renderToStaticMarkup(ResultsView({ room, gameId: 'game', statsMode: 'record' }));
+        for (const state of [{ failed: true }, { pending: true }, { data: { record: null } }]) {
+            globalThis.__resultStats = { enabled: true, ...state };
+            assert.doesNotMatch(spectatorView(), /statsProcessing|statsUnavailable|likePack|firstRecord|newRecord/);
+        }
+        globalThis.__resultStats = { enabled: true, data: { record: { score: 5100, previousScore: null } } };
+        assert.match(spectatorView(), /firstRecord/);
+        assert.doesNotMatch(spectatorView(), /likePack/);
+    } finally { delete globalThis.__resultsJsx; delete globalThis.__resultStats; }
+});
+
+await check('final statistics: keep confirmed results through sync changes and recover a failed finish', async () => {
+    const h = hookHarness();
+    const calls = [];
+    const result = { eligible: true, liked: false, record: { score: 5100, previousScore: 1400 } };
+    globalThis.__finalTest = { ...h, request: async path => {
+        calls.push(path);
+        if (path.endsWith('/finish')) throw Object.assign(new Error('Bad request'), { status: 400 });
+        if (path.endsWith('/like')) return { liked: true };
+        return calls.length < 7 ? { pending: true } : result;
+    } };
+    try {
+        const { useGameStats } = await bundleHook('src/hooks/usePackStats.js', {
+            react: 'export const { useRef, useState, useEffect } = globalThis.__finalTest.react;',
+            '../services/packStats': 'export const statsEnabled = true, requestStats = globalThis.__finalTest.request, invalidatePackStats = () => {}, loadPackStats = async () => new Map();'
+        });
+        const render = confirmed => h.render(() => useGameStats('game', 'finish', 'pack', confirmed));
+        render(false);
+        assert.equal(calls.length, 0);
+        render(true);
+        await flush();
+        for (const delay of [600, 600, 1200, 2400, 4800, 8000]) {
+            assert.ok(!render(false).failed);
+            h.advance(delay);
+            await flush();
+        }
+        assert.equal(calls[0], 'games/game/finish');
+        assert.deepEqual(calls.slice(1), Array(6).fill('games/game/status'));
+        assert.deepEqual(render(false).data, result);
+        await render(true).toggle();
+        assert.equal(render(false).data.liked, true);
+        assert.equal(render(true).data.record, result.record);
+        assert.equal(calls.length, 8);
+        assert.equal(h.timers.size, 0);
+        const spectator = () => h.render(() => useGameStats('shared', 'record', 'pack', true));
+        spectator();
+        await flush();
+        assert.deepEqual(spectator().data.record, result.record);
+        await spectator().toggle();
+        assert.deepEqual(calls.slice(8), ['games/shared/record']);
+    } finally { h.dispose(); delete globalThis.__finalTest; }
+});
+
+await check('pack statistics: wait for confirmation, remove likes and cancel stale responses', async () => {
+    const h = hookHarness();
+    const slow = deferred();
+    const calls = [];
+    const invalidated = [];
+    globalThis.__packTest = { ...h, invalidate: id => invalidated.push(id), request: async (path, signal, method, body) => {
+        calls.push({ path, signal, method, body });
+        if (path.includes('old/')) return slow.promise;
+        if (method === 'PUT') return body;
+        return calls.length === 2 ? { pending: true } : { eligible: true, liked: false };
+    } };
+    try {
+        const { useGameStats } = await bundleHook('src/hooks/usePackStats.js', {
+            react: 'export const { useRef, useState, useEffect } = globalThis.__packTest.react;',
+            '../services/packStats': 'export const statsEnabled = true, requestStats = globalThis.__packTest.request, invalidatePackStats = globalThis.__packTest.invalidate, loadPackStats = async () => new Map();'
+        });
+        const render = (id = 'new') => h.render(() => useGameStats(id, 'status', id + 'Pack'));
+        render('old');
+        render();
+        await flush();
+        assert.equal(calls[0].signal.aborted, true);
+        assert.equal(render().data, undefined);
+        h.advance(600);
+        await flush();
+        assert.equal(render().data.eligible, true);
+        slow.resolve({ eligible: false });
+        await flush();
+        await render().toggle();
+        assert.equal(render().burst, true);
+        assert.equal(render().data.liked, true);
+        await render().toggle();
+        assert.equal(render().data.liked, false);
+        assert.equal(calls.at(-1).method, 'PUT');
+        assert.equal(calls.at(-1).path, 'games/new/like');
+        assert.deepEqual(invalidated, ['oldPack', 'newPack', 'newPack', 'newPack']);
+        assert.equal(calls.length, 5);
+    } finally { h.dispose(); delete globalThis.__packTest; }
+});
 console.log(`Client performance verification passed: ${checks} checks.`);

@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { Eye, X } from 'lucide-react';
 import PackTitle from './PackTitle';
+import { PackNumbers } from './PackStatistics';
 
-export default function PackThemesDialog({ preview, onClose, onClone, cloneState, t }) {
+export default function PackThemesDialog({ preview, stats, onClose, onClone, cloneState, t }) {
     const dialogRef = useRef(null);
     const closeRef = useRef(null);
 
@@ -47,6 +48,7 @@ export default function PackThemesDialog({ preview, onClose, onClone, cloneState
                         <p className="mt-2 text-sm text-slate-300">
                             {t('packStats', { rounds: preview.rounds.length, categories: preview.categoryCount, questions: preview.questionCount })}
                         </p>
+                        <PackNumbers data={stats} variant="preview" />
                     </div>
                     <div className="mt-5 space-y-4">
                         {preview.rounds.map((round, roundIndex) => (

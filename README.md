@@ -14,6 +14,8 @@ Question packs are owner-only by default. Authors can mark a pack as available t
 - Standard scoring or optional True Competitive Mode with wrong-answer deductions and early-buzz delays. New rooms allow buzzing throughout a two-second collection window and rank device-reported local reaction times; accepted losing presses retain personal reaction-gap feedback.
 - Surprise questions with animated contestant selection and wheel or hidden-table scoring; host score adjustments and paginated game history.
 - Rock-paper-scissors side matches and final top-score tie-breakers, plus shareable results that exclude the host from contestant standings.
+- Live buzz, judgment, score, rank, round and winner effects with reduced-motion support.
+- Optional lifetime pack records, play counts, participant likes and sorting by popularity.
 
 To play, sign in, create or choose an owned/public pack, host a room, and share its invitation. Start with at least one contestant, advance the category previews, then open and judge questions. Explicitly finish the game to retain results and release its frozen pack snapshot. Detailed rules and role boundaries are in the [gameplay reference](docs/gameplay-reference.md).
 
@@ -59,6 +61,16 @@ Use Node.js 20 or newer (required by Firebase 12). The frontend uses the modular
    ```
 
    The ImageKit endpoint is needed to upload or delete managed files. Authors can also use **Attach from link** for question and answer media hosted on their own HTTPS server. Linked files play directly from that server. Restart Vite after changing environment values.
+
+## Pack statistics
+
+Set `VITE_PACK_STATS_ENDPOINT` to the base URL of the [pack statistics Worker](pack-stats-worker/README.md) to enable discovery, lobby records and post-game likes. Leave it empty to run without this service. It has separate credentials and deployment from ImageKit. The Worker and import use `jose` for authentication.
+
+During `npm run dev`, Vite forwards `/api/stats/v1/...` to the configured Worker. Include the exact local origin (for example `http://localhost:5173`) in the Worker's `ALLOWED_ORIGINS`. Vite supplies the local origin when missing. Restart Vite after changing the endpoint. Preview and production builds use the Worker directly. Local likes and game finishes still write to the configured service.
+
+The host pack list reuses each successful statistics summary for five minutes in the current tab. Reopening the list fetches only missing or expired summaries. Viewing game statistics on the results screen or toggling a like invalidates that pack. Reloading the page or switching accounts clears the cache. Lobby and results requests always go to the Worker.
+
+The [release guide](pack-stats-worker/README.md) covers the Firestore index, service account, historical preview and import, recovery checks and rollback. A frontend build alone does not import old games or deploy the Worker.
 
 ## Scripts
 
@@ -168,7 +180,8 @@ most recent game, with game ID breaking date ties. Other occurrences stay saved
 but are hidden on the profile.
 Usernames are private account preferences of 1–18 characters, with surrounding
 whitespace trimmed and no uniqueness requirement. They appear on the menu and
-prefill the editable join-game nickname; the host name still defaults to Host.
+prefill the editable join-game nickname. New rooms automatically use the host's
+profile username, falling back to the Google display name, email prefix or localized Host label.
 Existing room names and historical results do not change. The profile includes
 award values, completion dates, and stable game-results links, without performance
 recaps or charts. Only the signed-in user's profile is available in this UI.

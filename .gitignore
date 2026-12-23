@@ -8,4 +8,8 @@ dist/
 .idea/
 .firebase/
 /imagekit-auth-worker/.wrangler/
+/pack-stats-worker/.wrangler/
+/pack-stats-worker/.dev.vars*
+!/pack-stats-worker/.dev.vars.example
+/pack-stats-worker/.env*
 /temp/

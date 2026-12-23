@@ -276,7 +276,7 @@ function SpaceBuzzHandler({ enabled, onBuzz }) {
     return null;
 }
 
-export default function ActiveQuestionView({ room, roomCode, roomRef, user, isHost, isSpectator = false, serverNow = Date.now, clockSyncKey = 0, resumedQuestion = false, clockQuality = {} }) {
+export default function ActiveQuestionView({ room, roomCode, roomRef, user, isHost, isSpectator = false, serverNow = Date.now, clockSyncKey = 0, resumedQuestion = false, clockQuality = {}, buzzPulse = false }) {
     const { t, language } = useLanguage();
     const buzzer = useBuzzer({ room, roomRef, uid: user.uid, isHost, isSpectator, serverNow, resumedQuestion, clockSyncKey });
     const earlyBuzzDelayStorageKey = `cortex-rush:early-buzz:${roomCode || 'room'}:${room.activeQuestionId || 'question'}:${user.uid}`;
@@ -1045,7 +1045,7 @@ export default function ActiveQuestionView({ room, roomCode, roomRef, user, isHo
             {!isHost && hasBuzzed && !isAnswerRevealed && !isSurpriseQuestion && (
                 <div className="mt-4 flex w-full flex-col items-center animate-in zoom-in duration-200 md:mt-6">
                     <div className="mb-4 flex flex-wrap items-center justify-center gap-2 text-base text-slate-300 theme-muted md:text-xl">
-                        <span className="text-2xl md:text-3xl">{buzzedPlayerAvatar}</span>
+                        <span className={'rounded-full text-2xl md:text-3xl ' + (buzzPulse ? 'rush-buzz' : '')}>{buzzedPlayerAvatar}</span>
                         <span className="font-black text-xl text-yellow-400 theme-accent md:text-2xl">{buzzedPlayerName}</span> {t('playerIsAnswering', { playerName: '' }).trim()}
                     </div>
 
@@ -1099,7 +1099,7 @@ export default function ActiveQuestionView({ room, roomCode, roomRef, user, isHo
                     {!isTextAnswerQuestion && !isAnswerRevealed && (isSurpriseQuestion || hasBuzzed) && (
                         <div className="flex min-w-0 flex-col items-center gap-2">
                             <div className="flex max-w-full items-center gap-2 text-lg font-bold text-yellow-400 theme-accent">
-                                <span>{isSurpriseQuestion ? surpriseAnswerer?.avatar : buzzedPlayerAvatar}</span>
+                                <span className={buzzPulse ? 'rush-buzz rounded-full' : ''}>{isSurpriseQuestion ? surpriseAnswerer?.avatar : buzzedPlayerAvatar}</span>
                                 <span className="min-w-0 break-words">{isSurpriseQuestion ? surpriseAnswerer?.name || t('playerFallback') : buzzedPlayerName}</span>
                             </div>
                             <p className="text-sm text-slate-300 theme-muted">{t('playerIsAnswering', { playerName: '' }).trim()}</p>

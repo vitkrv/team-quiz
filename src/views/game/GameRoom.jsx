@@ -1,4 +1,8 @@
 import HostHint from '../../components/HostHint';
+import useGameMoments from '../../hooks/useGameMoments';
+import { soleLeader } from '../../utils/gameMoments';
+import { LeaderboardScore, PersonalPoints, PointsFlash } from '../../components/GameEffects';
+import { LobbyRecord } from '../../components/PackStatistics';
 import useDeadlineClock from '../../hooks/useDeadlineClock';
 import PlayerScoreDialog from '../../components/PlayerScoreDialog';
 import { HistoryMessage } from '../../components/historyMessage';
@@ -10,9 +14,9 @@ import { startGame } from '../../actions/roomActions';
 import useGamePack from '../../hooks/useGamePack';
 import useGameHistory from '../../hooks/useGameHistory';
 import { updateRoom } from '../../actions/gameStorage';
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { deleteField, doc } from 'firebase/firestore';
-import { ArrowLeft, ArrowRight, Check, Copy, Gift, Link, Minus, Play, Pencil, Plus, Users, SlidersHorizontal, ScrollText, Swords, Trophy, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Copy, Crown, Gift, Link, Minus, Play, Pencil, Plus, Users, SlidersHorizontal, ScrollText, Swords, Trophy, X } from 'lucide-react';
 import { HOST_AVATAR } from '../../constants';
 import { appId, db } from '../../firebase';
 import PackTitle from '../../components/PackTitle';
@@ -353,19 +357,45 @@ function LobbyLeaveConfirmModal({ isLeaving, onCancel, onConfirm, t }) {
     );
 }
 
-function LeaderboardContent({ room, isHost, viewerId, now, onEditScore, t }) {
+function LeaderboardContent({ room, isHost, viewerId, now, onEditScore, t, moment, scores, confirmation }) {
+    const list = useRef(null);
+    const positions = useRef(new Map());
+    const leader = soleLeader(room.players);
+    useLayoutEffect(() => {
+        if (confirmation === 'waiting') return;
+        const animate = confirmation === 'live' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const rows = Array.from(list.current.children, node => [node, node.offsetTop]);
+        for (const [node, top] of rows) {
+            const previous = positions.current.get(node);
+            if (animate && previous != null && previous !== top) {
+                node.animate?.([{ transform: 'translateY(' + (previous - top) + 'px)' }, { transform: 'translateY(0)' }],
+                    { duration: 320, easing: 'cubic-bezier(.2,.8,.25,1)' });
+            }
+        }
+        positions.current = new Map(rows);
+    }, [room.players, confirmation]);
     return (
-        <div className="space-y-1 p-2">
+        <div ref={list} className="relative space-y-1 p-2">
             {getStandingsEntries(room.players)
                 .map(([pid, player]) => {
                     const buzzDeltaLabel = getBuzzDeltaLabel(room, pid, now);
                     const playerNameStyle = getPlayerNameStyle(player.name);
                     const isSelf = !isHost && pid === viewerId;
+                    const change = moment?.changes.get(pid);
+                    const transition = scores.get(pid);
 
                     return (
-                        <div key={pid} className={`group flex items-center justify-between rounded-lg border p-3 ${room.currentTurn === pid ? 'theme-current-player bg-blue-900/30 border-blue-500/50 shadow-[inset_2px_0_0_0_#3b82f6]' : 'bg-slate-800/50 theme-surface border-transparent'}`}>
-                            <div className="flex min-w-0 items-center gap-2 pr-2">
-                                <span className="relative flex h-8 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-transparent">
+                        <div key={pid} className={`group relative flex items-center justify-between rounded-lg border p-3 ${room.currentTurn === pid ? 'theme-current-player bg-blue-900/30 border-blue-500/50 shadow-[inset_2px_0_0_0_#3b82f6]' : 'bg-slate-800/50 theme-surface border-transparent'}`}>
+                            {transition && <span key={'tint-' + transition.key} aria-hidden
+                                className={'rush-score-tint pointer-events-none absolute inset-0 rounded-[inherit] border-2 ' +
+                                    (transition.delta > 0 ? 'border-emerald-400 bg-emerald-500/25' : 'border-red-400 bg-red-500/25')} />}
+                            {leader === pid && <Crown size={16} fill="currentColor" aria-label={t('rushLeader')}
+                                className={'absolute left-1 top-1 z-10 text-yellow-300 ' + (moment?.crown === pid ? 'rush-crown' : '')} />}
+                            {change && <span key={moment.key} className={'pointer-events-none absolute right-10 top-1 z-10 rush-' + (change.verdict || 'edit')}>
+                                <PointsFlash change={change} />
+                            </span>}
+                            <div className="relative flex min-w-0 items-center gap-2 pr-2">
+                                <span className={'relative flex h-8 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-transparent ' + (moment?.buzz === pid ? 'rush-buzz' : '')}>
                                     <span className={`absolute inset-0 flex items-center justify-center rounded-lg text-2xl transition-all duration-200 ${isSelf ? 'bg-slate-900/40 ring-1 ring-inset ring-slate-400/30' : ''} ${buzzDeltaLabel ? 'scale-90 opacity-0' : 'scale-100 opacity-100'}`}>
                                         {player.avatar}
                                     </span>
@@ -380,7 +410,7 @@ function LeaderboardContent({ room, isHost, viewerId, now, onEditScore, t }) {
                                     >
                                         {player.name}
                                     </div>
-                                    <div className="font-mono text-sm text-yellow-400 theme-accent">{t('scorePts', { score: player.score })}</div>
+                                    <LeaderboardScore score={player.score} transition={transition} confirmation={confirmation} t={t} />
                                 </div>
                             </div>
                             {isHost && (
@@ -407,7 +437,7 @@ function EditAllScoresButton({ onClick, t }) {
     );
 }
 
-function MobileLeaderboardDrawer({ room, isHost, viewerId, now, onEditScore, onEditAllScores, onClose, t }) {
+function MobileLeaderboardDrawer({ room, isHost, viewerId, now, onEditScore, onEditAllScores, onClose, t, moment, scores, confirmation }) {
     return (
         <div className="fixed inset-0 z-40 md:hidden" role="dialog" aria-modal="true" aria-labelledby="mobile-leaderboard-title">
             <button
@@ -428,6 +458,7 @@ function MobileLeaderboardDrawer({ room, isHost, viewerId, now, onEditScore, onE
                 </div>
                 <div className="min-h-0 flex-1 overflow-y-auto">
                     <LeaderboardContent
+                        moment={moment} scores={scores} confirmation={confirmation}
                         room={room}
                         isHost={isHost}
                         viewerId={viewerId}
@@ -558,11 +589,15 @@ function CategoryPreviewView({ room, roomRef, isHost, t }) {
     );
 }
 
-function GameRoomContent({ room, roomCode, user, onPrepareRoomExit, onLeaveRoom, showDefinedFinalResults = false }) {
+function GameRoomContent({ room, roomCode, user, confirmation, onPrepareRoomExit, onLeaveRoom, showDefinedFinalResults = false }) {
+    const { moment, scores } = useGameMoments(room, confirmation);
+    const personalScore = scores.get(user.uid);
     const { t } = useLanguage();
     const invitationCode = room.roomCode || roomCode;
     const isHost = user.uid === room.hostId;
     const isSpectator = !isHost && !room.players?.[user.uid];
+    const mobilePlayer = moment?.changes.has(user.uid) ? user.uid :
+        moment?.changes.size === 1 ? moment.changes.keys().next().value : null;
     const roomRef = useMemo(() => doc(db, 'artifacts', appId, 'public', 'data', 'rooms', roomCode), [roomCode]);
     const initialQuestion = useRef(room.activeQuestionId);
     const showResults = room.status === 'finished'
@@ -747,6 +782,7 @@ function GameRoomContent({ room, roomCode, user, onPrepareRoomExit, onLeaveRoom,
                     <div className="text-lg font-bold text-blue-300">
                         <PackTitle pack={room.pack} iconClassName="text-xl" />
                     </div>
+                    <LobbyRecord gameId={roomCode} />
                 </div>
 
                 <div className="mb-6 w-full max-w-2xl rounded-2xl border border-slate-700 theme-border bg-slate-800/50 theme-surface p-6 backdrop-blur-sm">
@@ -823,7 +859,10 @@ function GameRoomContent({ room, roomCode, user, onPrepareRoomExit, onLeaveRoom,
     }
 
     if (showResults) {
-        return <ResultsView gameId={roomCode} room={room} leaveRoom={leaveRoom} />;
+        const statsMode = isHost ? 'finish' : isSpectator ? 'record' : 'status';
+        return <ResultsView gameId={roomCode} room={room} leaveRoom={leaveRoom}
+            statsMode={room.status === 'finished' ? statsMode : null} confirmed={confirmation === 'live'}
+            live={moment?.entered === 'finished'} />;
     }
 
     if (room.status === 'round_break' || room.status === 'category_preview' || room.status === 'playing') {
@@ -859,6 +898,7 @@ function GameRoomContent({ room, roomCode, user, onPrepareRoomExit, onLeaveRoom,
                 <PrizeModal room={room} roomRef={roomRef} isHost={isHost} t={t} />
                 {isLeaderboardOpen && (
                     <MobileLeaderboardDrawer
+                        moment={moment} scores={scores} confirmation={confirmation}
                         room={room}
                         roomRef={roomRef}
                         isHost={isHost}
@@ -878,6 +918,12 @@ function GameRoomContent({ room, roomCode, user, onPrepareRoomExit, onLeaveRoom,
                             <PackTitle pack={room.pack} />
                             {room.roundCount > 1 && <span className="ml-2 text-xs text-slate-400 theme-muted">{t('packRound', { round: (room.currentRoundIndex || 0) + 1 })} / {room.roundCount}</span>}
                         </h1>
+                        {!isLeaderboardOpen && mobilePlayer && (
+                            <span key={moment.key} className={'flex shrink-0 items-center gap-1 md:hidden rush-' + (moment.changes.get(mobilePlayer).verdict || 'edit')} role="status">
+                                {mobilePlayer !== user.uid && <span className="max-w-20 truncate text-xs">{room.players[mobilePlayer]?.name}</span>}
+                                <PointsFlash change={moment.changes.get(mobilePlayer)} />
+                            </span>
+                        )}
                         <button
                             onClick={() => setIsLeaderboardOpen(true)}
                             className="inline-flex shrink-0 items-center justify-center rounded-lg border border-slate-700 theme-border p-2 text-slate-300 theme-muted hover:bg-slate-800 md:hidden"
@@ -937,6 +983,7 @@ function GameRoomContent({ room, roomCode, user, onPrepareRoomExit, onLeaveRoom,
                             {isHost && <EditAllScoresButton onClick={() => setIsScoreEditorOpen(true)} t={t} />}
                         </div>
                         <LeaderboardContent
+                            moment={moment} scores={scores} confirmation={confirmation}
                             room={room}
                             roomRef={roomRef}
                             isHost={isHost}
@@ -948,17 +995,22 @@ function GameRoomContent({ room, roomCode, user, onPrepareRoomExit, onLeaveRoom,
                     </aside>
 
                     {/* Main Play Area */}
-                    <main className="theme-room-background relative flex min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-blue-950 to-slate-900 p-3 md:overflow-hidden md:p-6">
-                        {room.status === 'round_break' ? (
-                            <RoundBreakView room={room} roomRef={roomRef} isHost={isHost} actor={host} />
-                        ) : room.status === 'category_preview' ? (
-                            <CategoryPreviewView room={room} roomRef={roomRef} isHost={isHost} t={t} />
-                        ) : room.activeQuestionId ? (
-                            <ActiveQuestionView room={room} roomCode={roomCode} roomRef={roomRef} user={user} isHost={isHost} isSpectator={isSpectator} serverNow={serverNow} clockSyncKey={clockSyncKey} resumedQuestion={initialQuestion.current === room.activeQuestionId} clockQuality={{ ready, lastSyncedAt, roundTripMs }} />
-                        ) : (
-                            <BoardView room={room} roomRef={roomRef} user={user} isHost={isHost} isSpectator={isSpectator} serverNow={serverNow} />
+                    <div className="relative flex min-w-0 flex-1">
+                        <main className="theme-room-background relative flex min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-blue-950 to-slate-900 p-3 md:overflow-hidden md:p-6">
+                            {room.status === 'round_break' ? (
+                                <RoundBreakView room={room} roomRef={roomRef} isHost={isHost} actor={host} live={moment?.entered === 'round_break'} />
+                            ) : room.status === 'category_preview' ? (
+                                <CategoryPreviewView room={room} roomRef={roomRef} isHost={isHost} t={t} />
+                            ) : room.activeQuestionId ? (
+                                <ActiveQuestionView room={room} roomCode={roomCode} roomRef={roomRef} user={user} isHost={isHost} isSpectator={isSpectator} serverNow={serverNow} clockSyncKey={clockSyncKey} resumedQuestion={initialQuestion.current === room.activeQuestionId} clockQuality={{ ready, lastSyncedAt, roundTripMs }} buzzPulse={moment?.buzz === room.buzzedPlayerId && Boolean(moment?.buzz)} />
+                            ) : (
+                                <BoardView room={room} roomRef={roomRef} user={user} isHost={isHost} isSpectator={isSpectator} serverNow={serverNow} />
+                            )}
+                        </main>
+                        {!isHost && !isSpectator && personalScore && (
+                            <PersonalPoints key={personalScore.key} transition={personalScore} />
                         )}
-                    </main>
+                    </div>
                 </div>
             </div>
         );

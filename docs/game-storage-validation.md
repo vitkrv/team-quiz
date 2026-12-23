@@ -5,6 +5,12 @@ The focused integration harness exercises the actual room/game action modules an
 Vite/esbuild dependencies; no production credentials or new packages are required.
 It is not a general unit or browser test suite.
 
+## Pack statistics and live feedback
+
+The same storage entry point runs `scripts/verify-pack-stats.mjs` in a separate namespace on the dedicated Emulator. It checks direct client denials, participant permissions, duplicate or concurrent finishes, private pack visibility, likes across games, recovery cursors and historical preview, interruption and resume. No credentials or live services are needed. Run `npm run test:gameplay` for the pure eligibility and feedback policies and `node scripts/verify-client-performance.mjs` for hook timing and cancellation.
+
+The Emulator cannot establish deployed IAM, Firebase token acceptance or index readiness. Follow the [statistics Worker guide](../pack-stats-worker/README.md) for staging checks. After explicit browser authorization, check English and Ukrainian with a host, two contestants and a spectator on desktop and mobile. Check early versus complete finish, new record versus tie, private packs, likes and retries, late buzzes, rank changes, bulk scoring, refresh and reduced motion.
+
 ## Text answers for all players
 
 The single `npm run test:storage` entry point includes real-action/rule checks for

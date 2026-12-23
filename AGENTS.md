@@ -8,7 +8,7 @@ This guide is for AI coding agents and maintainers working in this repository. K
 - Frontend: React 18, Vite, Tailwind CSS, lucide-react.
 - Backend/services: Firebase Auth, Firestore, Firebase Hosting, optional Analytics, and a Cloudflare Worker for ImageKit upload/delete authorization.
 - Main app code lives in `src/`.
-- Cloudflare Worker code lives in `imagekit-auth-worker/`.
+- Cloudflare Workers live in `imagekit-auth-worker/` for media and `pack-stats-worker/` for optional statistics.
 - Firebase Hosting serves the production build from `dist/`.
 
 ## First Checks
@@ -31,6 +31,7 @@ For product or gameplay changes, read [the app baseline](docs/app-overview.md) a
 - Per-question text answers for all contestants, replaceable submissions, host-controlled freeze/reveal/judging, and custom per-answer points.
 - Optional external HTML minigames on Text Answer questions. See the [minigame author guide](docs/minigame-author-guide.md) for embedding and messages.
 - Host RPS side matches, final top-score tie-breakers, remembered rooms, and shared results. The host is excluded from contestant standings.
+- Game show feedback on confirmed room changes and optional pack records, play counts and participant likes.
 
 ## Setup
 
@@ -71,6 +72,7 @@ Additional configuration:
 
 - `VITE_FIREBASE_APP_NAMESPACE`: Firestore namespace; `.env.example` uses `qa-showdown`, while the code fallback is `cortex-rush`. Keep it consistent with the intended dataset.
 - `VITE_IMAGEKIT_AUTH_ENDPOINT`: required for media upload/delete operations, not text-only packs.
+- `VITE_PACK_STATS_ENDPOINT`: optional base URL of the separate statistics Worker. Keep privileged credentials outside Vite.
 - `VITE_FIREBASE_MEASUREMENT_ID`: optional Analytics; keep real values in ignored local env files.
 - `VITE_APP_PUBLIC_URL`: optional production hostname reference for Analytics environment labels; invitation links use the current page URL.
 
@@ -165,6 +167,8 @@ For Firestore security rule changes, Emulator validation of the checked-in rules
 
 ## Deployment
 
+For pack statistics, follow the [statistics release guide](pack-stats-worker/README.md). Run `node --test scripts/pack-stats-config.test.mjs` and `wrangler deploy --dry-run --config pack-stats-worker/wrangler.toml` locally. The default `wrangler deploy` from `pack-stats-worker/` targets production. Keep all five settings in Cloudflare Secrets and use ignored `.dev.vars` for local testing. The ordered recap recovery index must be ready before enabling the statistics Worker. Run a read-only preview before an authorized historical import. Deployment, secret updates and cloud data writes require explicit authorization. The local storage suite includes statistics fixtures.
+
 Build the app before Firebase Hosting deploys:
 
 ```sh
@@ -215,6 +219,8 @@ Coordinate storage-related rule and frontend releases. Older clients must reload
 - `src/utils/gameResults.js`: contestant filtering, top-score ties, and final-result availability.
 - `src/i18n.jsx`: translation data and helpers.
 - `firestore.rules`: Firestore authorization model.
+- `src/utils/packStatistics.js`, `pack-stats-worker/` and `scripts/import-pack-stats.mjs`: shared eligibility, authenticated statistics API, scheduled recovery and operator import. Use the stable game ID for deduplication.
+- `src/utils/gameMoments.js` and `src/hooks/useGameMoments.js`: confirmed gameplay feedback. Preserve reduced motion, pending-write suppression and reconnect baselines.
 - `imagekit-auth-worker/worker.js`: Cloudflare Worker that authorizes ImageKit operations through Firebase ID tokens and Firestore REST.
 - `scripts/verify-game-storage.mjs` and `docs/game-storage-validation.md`: isolated storage/rules integration checks and release verification guidance.
 

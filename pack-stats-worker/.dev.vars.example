@@ -1,0 +1,7 @@
+# Copy to .dev.vars for local development with an isolated Firebase project.
+ENABLED=false
+FIREBASE_PROJECT_ID=your-test-project
+APP_NAMESPACE=your-test-namespace
+ALLOWED_ORIGINS=http://localhost:5173
+# Single-quote the compact service account JSON to preserve escaped newlines.
+SERVICE_ACCOUNT_JSON='{}'
