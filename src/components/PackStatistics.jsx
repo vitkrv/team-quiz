@@ -44,26 +44,7 @@ export function LobbyRecord({ gameId }) {
         ? <div className="mx-auto mt-3 w-fit"><PackNumbers data={stats.data} variant="lobby" /></div> : null;
 }
 
-export function ResultStatistics({ gameId, packId, mode, confirmed, live }) {
-    const { t } = useLanguage();
-    const stats = useGameStats(gameId, mode, packId, confirmed);
-    if (mode === 'record') {
-        return stats.data?.record ? <div className="mb-6 w-full max-w-2xl">
-            <RecordPanel record={stats.data.record} live={live} />
-        </div> : null;
-    }
-    if (!stats.enabled || stats.data?.eligible === false) return null;
-    return <div className="mb-6 flex min-h-[9.25rem] w-full max-w-2xl flex-col items-center justify-center gap-4">
-        {stats.failed ? <StatsRetry retry={stats.retry} /> : !stats.data?.eligible ? (
-            <p role="status" className="text-sm text-slate-300 theme-muted">
-                {t('statsProcessing')}{' '}
-                {stats.pending && <button type="button" className="font-bold underline" onClick={stats.retry}>{t('gameDataRetry')}</button>}
-            </p>
-        ) : <ResultActions stats={stats} live={live} />}
-    </div>;
-}
-
-function RecordPanel({ record, live }) {
+export function RecordPanel({ record, live }) {
     const { t } = useLanguage();
     return <div role="status" className={'w-full rounded-xl border border-amber-400/50 bg-amber-400/10 p-4 text-center text-amber-200 theme-accent ' + (live ? 'rush-record' : '')}>
         <p className="text-sm font-black uppercase tracking-widest">{t(record.previousScore == null ? 'firstRecord' : 'newRecord')}</p>
@@ -74,11 +55,18 @@ function RecordPanel({ record, live }) {
     </div>;
 }
 
-function ResultActions({ stats, live }) {
+export function PackLike({ stats }) {
     const { t } = useLanguage();
-    const { record, liked } = stats.data;
+    if (stats.failed) return <StatsRetry retry={stats.retry} />;
+    if (!stats.data?.eligible) return (
+        <p role="status" className="text-sm text-slate-300 theme-muted">
+            {t('statsProcessing')}{' '}
+            {stats.pending && <button type="button" className="font-bold underline" onClick={stats.retry}>{t('gameDataRetry')}</button>}
+        </p>
+    );
+    const { liked } = stats.data;
     return <>
-        {record && <RecordPanel record={record} live={live} />}
+        <h3 className="font-bold">{t('enjoyedGame')}</h3>
         <button type="button" aria-pressed={liked} disabled={stats.saving} onClick={stats.toggle}
             className="inline-flex items-center gap-2 rounded-full border border-rose-300/40 bg-rose-400/10 px-5 py-2.5 font-bold text-rose-200 disabled:opacity-60 hover:bg-rose-400/20">
             <span className={stats.burst ? 'rush-heart' : ''}>

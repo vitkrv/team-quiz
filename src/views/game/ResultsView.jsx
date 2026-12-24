@@ -1,7 +1,6 @@
 import ResultsRecap from './ResultsRecap';
-import DonationCard from '../../components/DonationCard';
+import ResultActionsCard from '../../components/ResultActionsCard';
 import { getDonationDestination } from '../../utils/donation';
-import { ResultStatistics } from '../../components/PackStatistics';
 import { WinnerConfetti } from '../../components/GameEffects';
 import { Trophy } from 'lucide-react';
 import { useLanguage } from '../../useLanguage';
@@ -39,8 +38,8 @@ export default function ResultsView({ room, gameId, leaveRoom, statsMode, confir
                 <div className="text-2xl text-slate-400 theme-muted mb-16">{t('noPlayersParticipated')}</div>
             )}
 
-            {statsMode && <ResultStatistics key={'stats-' + gameId} gameId={gameId} packId={room.packId} mode={statsMode} confirmed={confirmed} live={live} />}
-            {donation && <DonationCard key={gameId} {...donation} />}
+            <ResultActionsCard key={'actions-' + gameId} gameId={gameId} packId={room.packId}
+                mode={statsMode} confirmed={confirmed} live={live} donation={donation} />
             <div className="w-full max-w-2xl bg-slate-800 theme-surface rounded-2xl border border-slate-700 theme-border p-4 md:p-6 mb-6">
                 <h3 className="text-xl font-bold text-slate-400 theme-muted mb-4 uppercase tracking-widest text-center">{t('finalStandings')}</h3>
                 <div className="space-y-2">

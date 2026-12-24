@@ -583,18 +583,20 @@ await check('pack discovery: share requests, expire after five minutes, retry mi
     }
 });
 
-await check('final screen: statistics and recap have distinct stable keys across sync and celebration updates', async () => {
+await check('final screen: stable record, shared Like and donation card, and spectator access', async () => {
     globalThis.__resultsJsx = jsxRuntime;
     try {
         const { default: ResultsView } = await bundleHook('src/views/game/ResultsView.jsx', {
             'react/jsx-runtime': 'export const { jsx, jsxs, Fragment } = globalThis.__resultsJsx;',
             './ResultsRecap': 'export default function ResultsRecap() { return null; }',
+            './DonationQr': 'export default function DonationQr() { return null; }',
+            react: 'export const useState = initial => [initial, () => {}];',
             '../../components/GameEffects': 'export const WinnerConfetti = () => null;',
             '../../useLanguage': 'export const useLanguage = () => ({ t: key => key });',
             '../hooks/usePackStats': 'export const useGameStats = () => globalThis.__resultStats;',
             '../useLanguage': 'export const useLanguage = () => ({ t: key => key });',
-            'lucide-react': 'export const Trophy = () => null, Heart = Trophy, ArrowRight = Trophy, Play = Trophy;'
-        });
+            'lucide-react': 'export const Trophy = () => null, Heart = Trophy, ArrowRight = Trophy, Play = Trophy, ExternalLink = Trophy, QrCode = Trophy;'
+        }, { 'import.meta.env.VITE_PLATFORM_DONATION_URL': JSON.stringify('') });
         const room = { recapVersion: 1, packId: 'pack', players: { player: { name: 'Player', score: 5100 } } };
         for (const statsMode of ['finish', 'status', 'record']) {
             const spectator = statsMode === 'record';
@@ -621,6 +623,29 @@ await check('final screen: statistics and recap have distinct stable keys across
         globalThis.__resultStats = { enabled: true, data: { record: { score: 5100, previousScore: null } } };
         assert.match(spectatorView(), /firstRecord/);
         assert.doesNotMatch(spectatorView(), /likePack/);
+        const renderCard = (mode, stats, donationUrl) => {
+            globalThis.__resultStats = stats;
+            return renderToStaticMarkup(ResultsView({ room: { ...room, pack: { donationUrl } }, gameId: 'game', statsMode: mode }));
+        };
+        const donation = 'https://support.example.org/pack';
+        const eligible = { enabled: true, data: { eligible: true, liked: true, record: null } };
+        const combined = renderCard('status', eligible, donation);
+        assert.equal(combined.split('<section').length - 1, 1);
+        assert.match(combined, /<section.*enjoyedGame.*likedPack.*<hr.*packDonation.*showDonationQr.*<\/section>/);
+        assert.doesNotMatch(combined, /newRecord|firstRecord/);
+        const likeOnly = renderCard('finish', eligible);
+        assert.match(likeOnly, /likedPack/);
+        assert.doesNotMatch(likeOnly, /<hr|showDonationQr/);
+        for (const state of [{ enabled: false }, { enabled: true, data: { eligible: false } }]) {
+            assert.doesNotMatch(renderCard('status', state), /<section/);
+            assert.match(renderCard('status', state, donation), /packDonation/);
+        }
+        for (const state of [{ enabled: true }, { enabled: true, failed: true }]) {
+            assert.ok(renderCard('finish', state, donation).includes('href="' + donation + '"'));
+        }
+        const readOnly = renderCard('record', { enabled: true, data: { record: { score: 5 } } }, donation);
+        assert.match(readOnly, /firstRecord.*<section.*packDonation/);
+        assert.doesNotMatch(readOnly, /<hr|enjoyedGame|likePack|statsProcessing/);
     } finally { delete globalThis.__resultsJsx; delete globalThis.__resultStats; }
 });
 

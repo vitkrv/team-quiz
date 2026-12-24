@@ -442,9 +442,9 @@ The host is excluded from final standings. A finished game counts as having defi
 
 ### Donations on final results
 
-Hosts, contestants and spectators see at most one donation card, including on shared results. It sits above the standings, below Like when present. The pack link saved at game start takes priority. Cloning copies the original link and each owner can then edit their own copy. Later pack edits leave earlier games unchanged.
+One card above the standings groups Like and donation controls, with a divider when both are present. The record banner appears separately above it. Spectators can use donation controls, including on shared results. The pack link saved at game start takes priority. Cloning copies the original link and each owner can then edit their own copy. Later pack edits leave earlier games unchanged.
 
-When the saved link is missing or invalid, the current frontend's optional platform link supplies **Support Cortex Rush**, including on older results. With neither link valid, no card appears. **Donate** opens the displayed destination in a new tab. **Show QR code** generates the same link in the viewer's browser. Hiding the code affects only that viewer. QR failures leave the direct link available.
+When the saved link is missing or invalid, the current frontend's optional platform link supplies **Support Cortex Rush**, including on older results. With neither link valid, the donation section stays hidden. The card disappears when neither action is available. **Donate** opens the displayed destination in a new tab. **Show QR code** generates the same link in the viewer's browser. Hiding the code affects only that viewer. QR failures leave the direct link available.
 
 ### Lifetime records, plays and likes
 

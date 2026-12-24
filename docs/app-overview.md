@@ -143,7 +143,7 @@ When a valid platform donation link is configured, the main menu shows a donatio
 
 Spectators can see a finished game's record banner on the results screen, including via shared links. The banner shows the new score and any previous score without a Like button.
 
-Everyone viewing results can open a donation page or generate its QR code locally. The card appears below Like and above the standings even when statistics are unavailable. The pack owner can set an optional HTTPS link in Additional settings. Cloning copies that value once. Each game retains its pack link from game start. If the link is absent or invalid, the card offers **Support Cortex Rush** when configured. Otherwise it stays hidden.
+Everyone viewing results can open a donation page or generate its QR code locally. Donation controls share a card with Like above the standings and remain available while statistics load or fail. The pack owner can set an optional HTTPS link in Additional settings. Cloning copies that value once. Each game retains its pack link from game start. If the link is absent or invalid, the card offers **Support Cortex Rush** when configured. Otherwise the donation section stays hidden.
 
 When the statistics Worker is configured, hosts can sort shared packs by recent updates, plays or likes. Owned packs stay ordered by most recent update. Each pack has one lifetime contestant record. Cards and the lobby show the highest score. The pack preview also shows the holder’s nickname. Hosts and contestants can like a pack after a qualifying explicit finish. Existing pack access and gameplay remain independent of the statistics service.
 
