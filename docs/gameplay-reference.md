@@ -440,6 +440,12 @@ The host can end the game early from a board that still has questions, using hol
 
 The host is excluded from final standings. A finished game counts as having defined results. Results can also be defined before `finished` when the room is `playing`, all questions are done, no question/reveal is active, and there is either no top-score tie or a recorded champion. A non-participant opening a `?game=` link can see those defined results.
 
+### Donations on final results
+
+Hosts, contestants and spectators see at most one donation card, including on shared results. It sits above the standings, below Like when present. The pack link saved at game start takes priority. Cloning copies the original link and each owner can then edit their own copy. Later pack edits leave earlier games unchanged.
+
+When the saved link is missing or invalid, the current frontend's optional platform link supplies **Support Cortex Rush**, including on older results. With neither link valid, no card appears. **Donate** opens the displayed destination in a new tab. **Show QR code** generates the same link in the viewer's browser. Hiding the code affects only that viewer. QR failures leave the direct link available.
+
 ### Lifetime records, plays and likes
 
 With the [statistics Worker](../pack-stats-worker/README.md) enabled, Create Game offers Recently updated, Most played and Most liked buttons only for shared packs. Owned packs stay in recently updated order. An unavailable summary does not mean zero plays. Pack selection, final standings and game completion remain available if the Worker fails.

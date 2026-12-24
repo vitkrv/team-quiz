@@ -26,7 +26,7 @@ export function clonePack(source, destination, user) {
             ownerId: user.uid, ownerEmail: user.email || null, isPublic: false,
             createdAt: now, updatedAt: now, cloneSourceId: source.id
         };
-        for (const key of ['name', 'iconEmoji', 'themeId', 'surpriseScoringMechanic', 'prize', 'rounds', 'categories']) {
+        for (const key of ['name', 'iconEmoji', 'themeId', 'donationUrl', 'surpriseScoringMechanic', 'prize', 'rounds', 'categories']) {
             if (Object.hasOwn(pack, key)) copy[key] = pack[key];
         }
         tx.set(destination, copy);

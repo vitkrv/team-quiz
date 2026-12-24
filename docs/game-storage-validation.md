@@ -5,6 +5,12 @@ The focused integration harness exercises the actual room/game action modules an
 Vite/esbuild dependencies; no production credentials or new packages are required.
 It is not a general unit or browser test suite.
 
+## Donation links
+
+Run `node --test scripts/donation.test.mjs` for HTTPS validation, platform fallback and QR rendering. Run the [Emulator suite](#emulator-commands) for clone independence, rejection of lobby and start-time substitutions, and retention after snapshot or source deletion. Only the saved pack URL belongs in `packSummary.donationUrl` at game start. The platform URL comes from the current build.
+
+With browser testing authorized, check English and Ukrainian results on desktop and mobile as host, contestant and shared-link spectator. Try both links, each alone and neither. Check results with Like hidden, reopen an old game after clearing the pack link, and compare a phone scan with the direct link including query and fragment.
+
 ## Pack statistics and live feedback
 
 The same storage entry point runs `scripts/verify-pack-stats.mjs` in a separate namespace on the dedicated Emulator. It checks direct client denials, participant permissions, duplicate or concurrent finishes, private pack visibility, likes across games, recovery cursors and historical preview, interruption and resume. No credentials or live services are needed. Run `npm run test:gameplay` for the pure eligibility and feedback policies and `node scripts/verify-client-performance.mjs` for hook timing and cancellation.

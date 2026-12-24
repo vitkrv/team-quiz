@@ -62,6 +62,16 @@ Use Node.js 20 or newer (required by Firebase 12). The frontend uses the modular
 
    The ImageKit endpoint is needed to upload or delete managed files. Authors can also use **Attach from link** for question and answer media hosted on their own HTTPS server. Linked files play directly from that server. Restart Vite after changing environment values.
 
+## Donations
+
+Pack owners can set a public HTTPS donation link in **Additional settings** and save it with the pack. A clone inherits the link and its new owner can change or remove it. Each game keeps the pack link saved at start, even after the source pack is edited or deleted.
+
+Set `VITE_PLATFORM_DONATION_URL` in `.env.local` or `.env.production.local` to a public HTTPS page for supporting Cortex Rush. Leave it empty to disable the fallback. Vite includes this value in the client build, so keep secrets out of the URL. Restart Vite locally or rebuild and release the frontend for production changes. Older results without a valid pack link also use this setting.
+
+With a valid platform URL, the main menu shows a donation jar before Profile. Open it to see the platform QR code and donation link immediately.
+
+Release the updated Firestore rules before the frontend. Hosts should reload before starting games with donation links. See the [donation checks](docs/game-storage-validation.md#donation-links).
+
 ## Pack statistics
 
 Set `VITE_PACK_STATS_ENDPOINT` to the base URL of the [pack statistics Worker](pack-stats-worker/README.md) to enable discovery, lobby records and post-game likes. Leave it empty to run without this service. It has separate credentials and deployment from ImageKit. The Worker and import use `jose` for authentication.

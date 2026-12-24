@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { doc, getDocFromServer, setDoc, updateDoc } from 'firebase/firestore';
+import { deleteField, doc, getDocFromServer, setDoc, updateDoc } from 'firebase/firestore';
 import { clonePack, savePack, removePack } from '../src/services/packCloning.js';
 
 export async function verifyCloning({ check, ref, namespace, hostDb, playerDb, lateDb, seedDb, denied }) {
@@ -12,7 +12,7 @@ export async function verifyCloning({ check, ref, namespace, hostDb, playerDb, l
     const user = { uid: 'player' };
     const media = (fileId) => ({ fileId, filePath: '/TeamQuiz/original-' + fileId, packId: 'original' });
     const categories = (...items) => [{ questions: items.map((questionMedia) => ({ questionMedia })) }];
-    const original = { ownerId: 'host', name: 'Original', isPublic: true,
+    const original = { ownerId: 'host', name: 'Original', isPublic: true, donationUrl: 'https://example.org/original',
         categories: categories(media('one'), media('one')), prize: { hiddenMedia: media('two') } };
     const deleted = [];
     const remove = async (item) => deleted.push(item.fileId);
@@ -30,6 +30,11 @@ export async function verifyCloning({ check, ref, namespace, hostDb, playerDb, l
         const copy = await clone();
         assert.equal(copy.isPublic, false);
         assert.equal(copy.ownerId, 'player');
+        assert.equal(copy.donationUrl, original.donationUrl);
+        await updateDoc(bob, { donationUrl: 'https://example.org/copy' });
+        assert.equal((await clone()).donationUrl, 'https://example.org/copy');
+        await updateDoc(bob, { donationUrl: deleteField() });
+        assert.equal('donationUrl' in await read(bob), false);
         assert.equal((await clone()).id, copy.id);
         assert.deepEqual(await read(alice), original);
         assert.deepEqual((await read(record('one'))).members, { original: 'host', copy: 'player' });
@@ -72,6 +77,7 @@ export async function verifyCloning({ check, ref, namespace, hostDb, playerDb, l
         await denied(copy());
         await setDoc(profile(seedDb, 'late'), { canClonePacks: true });
         assert.equal((await copy()).isPublic, false);
+        assert.equal('donationUrl' in await copy(), false);
     });
     await check('large clone and whole pack release with 100 distinct files', async () => {
         const items = Array.from({ length: 100 }, (_, i) => media('large-' + i));

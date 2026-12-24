@@ -73,6 +73,7 @@ Additional configuration:
 - `VITE_FIREBASE_APP_NAMESPACE`: Firestore namespace; `.env.example` uses `qa-showdown`, while the code fallback is `cortex-rush`. Keep it consistent with the intended dataset.
 - `VITE_IMAGEKIT_AUTH_ENDPOINT`: required for media upload/delete operations, not text-only packs.
 - `VITE_PACK_STATS_ENDPOINT`: optional base URL of the separate statistics Worker. Keep privileged credentials outside Vite.
+- `VITE_PLATFORM_DONATION_URL` supplies a public HTTPS fallback for results without a valid frozen pack donation link. Leave it blank to disable platform donations. Never persist the fallback in Firestore.
 - `VITE_FIREBASE_MEASUREMENT_ID`: optional Analytics; keep real values in ignored local env files.
 - `VITE_APP_PUBLIC_URL`: optional production hostname reference for Analytics environment labels; invitation links use the current page URL.
 
@@ -94,6 +95,8 @@ npm run preview
 The app needs valid Firebase config for authenticated/game flows. Without Firebase config, the app shows the setup-missing state.
 
 ## Build, Lint, And Verify
+
+Run `node --test scripts/donation.test.mjs` for donation URL validation, recipient selection and local QR rendering. The storage suite covers cloning and retaining the pack URL at game start.
 
 Agents may automatically run lint and production builds as part of implementation and fixes, including reruns after resolving failures. No additional permission is required for these two checks. This does not authorize deployment.
 

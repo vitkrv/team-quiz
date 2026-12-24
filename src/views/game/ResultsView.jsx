@@ -1,4 +1,6 @@
 import ResultsRecap from './ResultsRecap';
+import DonationCard from '../../components/DonationCard';
+import { getDonationDestination } from '../../utils/donation';
 import { ResultStatistics } from '../../components/PackStatistics';
 import { WinnerConfetti } from '../../components/GameEffects';
 import { Trophy } from 'lucide-react';
@@ -7,6 +9,7 @@ import { getStandingsEntries } from '../../utils/gameResults';
 
 export default function ResultsView({ room, gameId, leaveRoom, statsMode, confirmed, live }) {
     const { t } = useLanguage();
+    const donation = getDonationDestination(room.pack?.donationUrl, import.meta.env.VITE_PLATFORM_DONATION_URL);
     const championId = room.tieBreaker?.championId || null;
     const playerEntries = getStandingsEntries(room.players, championId);
     const winnerEntry = championId && room.players[championId] && !room.players[championId].isHost
@@ -37,6 +40,7 @@ export default function ResultsView({ room, gameId, leaveRoom, statsMode, confir
             )}
 
             {statsMode && <ResultStatistics key={'stats-' + gameId} gameId={gameId} packId={room.packId} mode={statsMode} confirmed={confirmed} live={live} />}
+            {donation && <DonationCard key={gameId} {...donation} />}
             <div className="w-full max-w-2xl bg-slate-800 theme-surface rounded-2xl border border-slate-700 theme-border p-4 md:p-6 mb-6">
                 <h3 className="text-xl font-bold text-slate-400 theme-muted mb-4 uppercase tracking-widest text-center">{t('finalStandings')}</h3>
                 <div className="space-y-2">

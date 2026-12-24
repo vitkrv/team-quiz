@@ -5,6 +5,11 @@ service cloud.firestore {
     function validTheme(data) {
       return !('themeId' in data) || data.themeId in ['default', 'halloween', 'music', 'cosmic', 'cinema', 'winter', 'arcade'];
     }
+    function validDonationUrl(data) {
+      return !('donationUrl' in data) || (data.donationUrl is string
+        && data.donationUrl.size() <= 2048
+        && data.donationUrl.matches('https://[^/@?#\\s]+/[^\\s]*'));
+    }
     function canClone(appId) {
       return isGoogleUser()
         && get(/databases/$(database)/documents/artifacts/$(appId)/users/$(request.auth.uid)).data.get('canClonePacks', false) == true;
@@ -69,10 +74,12 @@ service cloud.firestore {
       allow create: if isGoogleUser()
         && request.resource.data.ownerId == request.auth.uid
         && (!('cloneSourceId' in request.resource.data) || validClone(appId, request.resource.data))
+        && validDonationUrl(request.resource.data)
         && validTheme(request.resource.data);
       allow update: if isGoogleUser()
         && resource.data.ownerId == request.auth.uid
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['cloneSourceId'])
+        && validDonationUrl(request.resource.data)
         && request.resource.data.ownerId == request.auth.uid
         && validTheme(request.resource.data);
       allow delete: if isGoogleUser()
@@ -98,7 +105,7 @@ service cloud.firestore {
         && request.resource.data.scoreHistoryVersion == 1
         && !request.resource.data.keys().hasAny(['pack', 'history'])
         && request.resource.data.packVersionId == null
-        && validPackSummary(request.resource.data.packSummary)
+        && validPackSummary(request.resource.data.packSummary, 'lobby')
         && gameId.matches('^[A-Za-z0-9]{20}$')
         && request.resource.data.status == 'lobby'
         && request.resource.data.roomCode is string
@@ -672,8 +679,10 @@ service cloud.firestore {
           || (after.status == 'playing' && after.questionPulse.questionId in after.currentRoundQuestionIds));
     }
 
-    function validPackSummary(summary) {
-      return summary is map && summary.keys().hasOnly(['name', 'iconEmoji'])
+    function validPackSummary(summary, status) {
+      return summary is map && summary.keys().hasOnly(['name', 'iconEmoji', 'donationUrl'])
+        && (status != 'lobby' || !('donationUrl' in summary))
+        && validDonationUrl(summary)
         && summary.name is string && summary.iconEmoji is string;
     }
 
@@ -683,8 +692,8 @@ service cloud.firestore {
         : after.dataVersion == 2
           && !after.keys().hasAny(['pack', 'history'])
           && after.packId == before.packId
-          && validPackSummary(after.packSummary)
-          && (after.packSummary == before.packSummary || (before.status == 'lobby' && before.hostId == request.auth.uid))
+          && (after.packSummary == before.packSummary || (before.status == 'lobby'
+            && before.hostId == request.auth.uid && validPackSummary(after.packSummary, after.status)))
           && (after.status == before.status || before.hostId == request.auth.uid)
           && (before.status != 'finished' || after.status == 'finished')
           && validPackLifecycle(appId, gameId, before, after)
@@ -719,6 +728,7 @@ service cloud.firestore {
         && before.status == 'lobby' && before.packVersionId == null
         && after.status in ['category_preview', 'playing'] && after.packVersionId == versionId
         && version.sourcePackId == before.packId
+        && after.packSummary.get('donationUrl', null) == version.content.get('donationUrl', null)
         && canHostPack(appId, version.sourcePackId, request.auth.uid)
         && version.content == get(/databases/$(database)/documents/artifacts/$(appId)/public/data/packs/$(version.sourcePackId)).data;
     }

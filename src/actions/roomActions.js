@@ -93,6 +93,7 @@ export async function startGame(roomRef, actor, t) {
             });
             update.packVersionId = versionRef.id;
             update.packSummary = getPackSummary(pack);
+            if (pack.donationUrl) update.packSummary.donationUrl = pack.donationUrl;
         }
         await updateRoomInTransaction(transaction, roomRef, room, update);
         return { pack, players: room.players };

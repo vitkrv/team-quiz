@@ -157,7 +157,22 @@ try {
         await denied(setDoc(eventRef(spectatorDb, id, 'fake'), { ...event('room_created', 'spectator'), id: 'fake', recordedAt: serverTimestamp() }));
     });
     const latestPack = { ...pack, name: 'Latest', categories: [{ ...pack.categories[0], questions: [{ ...pack.categories[0].questions[0], text: 'At start' }] }] };
+    latestPack.donationUrl = 'https://example.org/support?pack=1#gift';
     await updateDoc(ref(hostDb, 'packs', 'pack'), latestPack);
+    await check('only a saved HTTPS donation link can enter the summary at start', async () => {
+        const source = ref(hostDb, 'packs', 'pack');
+        for (const donationUrl of ['http://example.org/', 'https://user@example.org/', 'https://example.org/' + 'x'.repeat(2048), 42]) {
+            await denied(updateDoc(source, { donationUrl }));
+        }
+        await denied(updateDoc(hostRoom, { 'packSummary.donationUrl': latestPack.donationUrl }));
+        for (const extra of [{}, { donationUrl: 'https://example.org/other' }]) {
+            const target = ref(hostDb, 'gamePackVersions', 'wrong-link');
+            const batch = writeBatch(hostDb);
+            batch.set(target, { gameId: id, sourcePackId: 'pack', schemaVersion: 1, createdAt: serverTimestamp(), content: latestPack });
+            batch.update(hostRoom, { status: 'playing', packVersionId: target.id, packSummary: { name: latestPack.name, iconEmoji: pack.iconEmoji, ...extra } });
+            await denied(batch.commit());
+        }
+    });
     await check('concurrent starts pin exactly one latest immutable snapshot and event', async () => {
         const starts = await Promise.all([actions.startGame(hostRoom, { id: 'host', name: 'host' }, t), actions.startGame(hostRoom, { id: 'host', name: 'host' }, t)]);
         assert.equal(starts.filter(Boolean).length, 1);
@@ -170,7 +185,9 @@ try {
     const versionId = room.packVersionId;
     const version = ref(hostDb, 'gamePackVersions', versionId);
     await check('all roles load same snapshot; later source edits do not affect it', async () => {
-        await updateDoc(ref(hostDb, 'packs', 'pack'), { name: 'Edited later', categories: [] });
+        assert.equal(room.packSummary.donationUrl, latestPack.donationUrl);
+        await denied(updateDoc(hostRoom, { 'packSummary.donationUrl': 'https://example.org/other' }));
+        await updateDoc(ref(hostDb, 'packs', 'pack'), { name: 'Edited later', categories: [], donationUrl: deleteField() });
         for (const db of [hostDb, playerDb, spectatorDb]) assert.deepEqual((await getDocFromServer(ref(db, 'gamePackVersions', versionId))).data().content, latestPack);
         await denied(updateDoc(version, { 'content.name': 'Changed' }));
         await denied(deleteDoc(version));
@@ -253,6 +270,7 @@ try {
         const final = (await getDocFromServer(roomRef(spectatorDb, id))).data();
         assert.equal(final.status, 'finished');
         assert.equal(final.players.player.score, 155);
+        assert.equal(final.packSummary.donationUrl, latestPack.donationUrl);
         assert.equal('history' in final || 'pack' in final, false);
         const count = (await getDocs(collection(hostRoom, 'history'))).size;
         assert.equal(count, beforeCount + 1);
@@ -265,6 +283,7 @@ try {
         await updateDoc(ref(hostDb, 'packs', 'pack'), { categories: null });
         await assert.rejects(actions.startGame(roomRef(hostDb, invalidId), { id: 'host', name: 'host' }, t));
         await deleteDoc(ref(hostDb, 'packs', 'pack'));
+        assert.equal((await getDocFromServer(hostRoom)).data().packSummary.donationUrl, latestPack.donationUrl);
         await assert.rejects(actions.startGame(roomRef(hostDb, invalidId), { id: 'host', name: 'host' }, t));
         assert.equal((await getDocFromServer(roomRef(hostDb, invalidId))).data().status, 'lobby');
         assert.equal((await getDocs(collection(hostDb, 'artifacts', namespace, 'public', 'data', 'gamePackVersions'))).size, 0);
@@ -280,7 +299,11 @@ try {
         assert.equal((await getDocFromServer(legacy)).data().history.length, 2);
     });
     await check('revoked public-pack access prevents start without changing the lobby', async () => {
-        await setDoc(ref(seedDb, 'packs', 'pack'), { ...pack, ownerId: 'author', isPublic: true });
+        await setDoc(ref(seedDb, 'packs', 'pack'), { ...pack, ownerId: 'author', isPublic: true, donationUrl: latestPack.donationUrl });
+        const publicRoom = roomRef(hostDb, await newRoom());
+        await actions.startGame(publicRoom, { id: 'host', name: 'host' }, t);
+        assert.equal((await getDocFromServer(publicRoom)).data().packSummary.donationUrl, latestPack.donationUrl);
+        await actions.handleEndGame(publicRoom, event('game_finished'));
         const pendingId = await newRoom();
         await updateDoc(ref(seedDb, 'packs', 'pack'), { isPublic: false });
         await denied(actions.startGame(roomRef(hostDb, pendingId), { id: 'host', name: 'host' }, t));

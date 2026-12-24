@@ -2,6 +2,10 @@ import { FolderOpen, LogOut, RotateCcw, Send, UserRound } from 'lucide-react';
 import packageJson from '../../package.json';
 import { useLanguage } from '../useLanguage';
 import LanguagePicker from '../components/LanguagePicker';
+import DonationJar from '../components/DonationJar';
+import { normalizeDonationUrl } from '../utils/donation';
+
+const platformDonation = normalizeDonationUrl(import.meta.env.VITE_PLATFORM_DONATION_URL);
 
 export default function MainMenu({ setView, user, username, lastRoomCode, onCreatePack, onReturnToRoom, onSignOut }) {
     const { t } = useLanguage();
@@ -9,6 +13,7 @@ export default function MainMenu({ setView, user, username, lastRoomCode, onCrea
     return (
         <div className="relative flex flex-col items-center justify-center min-h-screen p-6 pt-24 pb-40">
             <div className="absolute top-4 inset-x-4 flex items-center justify-end gap-2 sm:gap-3">
+                {platformDonation && <DonationJar href={platformDonation} />}
                 <button
                     type="button"
                     onClick={() => setView('profile')}

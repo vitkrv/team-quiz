@@ -1,5 +1,6 @@
 import { SURPRISE_DEFAULT_MIN_POINTS, SURPRISE_DEFAULT_MAX_POINTS, POINT_STEP, normalizePoints, getSurpriseMinPoints, getSurpriseMaxPoints, getSurpriseDisplayPoints, cleanMediaForSave, stripPendingCategories } from '../utils/packSerialization';
 import HostHintField from '../components/HostHintField';
+import { normalizeDonationUrl } from '../utils/donation';
 import PackThemePicker from '../components/PackThemePicker';
 import PackThemeScope from '../components/PackThemeScope';
 import { normalizeThemeId, getPackTheme, themeTranslator } from '../utils/packTheme';
@@ -334,6 +335,9 @@ export default function PackCreator({ pack, setView, user, setError }) {
     const activeEditorMode = wide ? editorMode : 'form';
     const [persistedPackId, setPersistedPackId] = useState(pack?.id || null);
     const [packName, setPackName] = useState(pack?.name || '');
+    const [donationInput, setDonationInput] = useState(typeof pack?.donationUrl === 'string' ? pack.donationUrl : '');
+    const donationUrl = normalizeDonationUrl(donationInput);
+    const invalidDonation = Boolean(donationInput.trim() && !donationUrl);
     const [packIconEmoji, setPackIconEmoji] = useState(pack?.iconEmoji || '');
     const [isPublic, setIsPublic] = useState(Boolean(pack?.isPublic));
     const [surpriseScoringMechanic, setSurpriseScoringMechanic] = useState(() => (
@@ -1128,6 +1132,7 @@ export default function PackCreator({ pack, setView, user, setError }) {
         setIsSaved(false);
         setError('');
         if (!packName.trim()) return setError(t('pleaseEnterPackName'));
+        if (invalidDonation) return setError(t('invalidDonationUrl'));
         if (hasActiveMediaAction || pendingMediaPaste) return setError(t('mediaActionInProgress'));
         if (!validateQuestions()) return;
 
@@ -1142,6 +1147,7 @@ export default function PackCreator({ pack, setView, user, setError }) {
             const packData = {
                 name: packName,
                 iconEmoji: packIconEmoji,
+                ...(donationUrl && { donationUrl }),
                 isPublic,
                 ownerId: user.uid,
                 ownerEmail: user.email || null,
@@ -1153,7 +1159,9 @@ export default function PackCreator({ pack, setView, user, setError }) {
             };
 
             if (persistedPackId) {
-                await persistPack(getPackRef(persistedPackId), { ...packData, categories: deleteField() });
+                await persistPack(getPackRef(persistedPackId), {
+                    ...packData, donationUrl: donationUrl ?? deleteField(), categories: deleteField()
+                });
             } else {
                 const packsRef = collection(db, 'artifacts', appId, 'public', 'data', 'packs');
                 const createdDoc = await addDoc(packsRef, {
@@ -1339,6 +1347,17 @@ export default function PackCreator({ pack, setView, user, setError }) {
                             <span className="absolute left-1 h-5 w-5 rounded-full bg-white transition-transform peer-checked:translate-x-5 peer-disabled:opacity-80" />
                         </span>
                     </label>
+                    <div className="rounded-lg border border-slate-700 theme-border bg-slate-900 theme-room-background p-4">
+                        <label htmlFor="donation-url" className="font-bold text-white theme-text">{t('donationUrl')}</label>
+                        <input id="donation-url" type="url" value={donationInput} disabled={isSaving}
+                            onChange={event => setDonationInput(event.target.value)} placeholder="https://..."
+                            aria-invalid={invalidDonation} aria-describedby="donation-help"
+                            className="mt-2 w-full rounded-lg border border-slate-600 theme-border bg-slate-800 theme-surface px-3 py-2 text-white theme-text" />
+                        <div id="donation-help" className="mt-2 text-sm text-slate-400 theme-muted">
+                            {t('donationHelp')}
+                            {invalidDonation && <p className="mt-1 text-amber-300" role="alert">{t('invalidDonationUrl')}</p>}
+                        </div>
+                    </div>
                     <div className="rounded-lg border border-slate-700 theme-border bg-slate-900 theme-room-background p-4">
                         <div className="mb-3 font-bold text-white theme-text">{t('surpriseScoringMechanic')}</div>
                         <div className="grid gap-3 md:grid-cols-2">
