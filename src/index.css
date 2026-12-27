@@ -709,10 +709,11 @@ input {
 [data-pack-custom="true"] .question-tile-pulse { outline: 3px solid var(--theme-accent); outline-offset: -3px; }
 [data-pack-custom="true"] .category-preview-name { color: var(--theme-accent); text-shadow: var(--theme-category-shadow); }
 [data-pack-custom="true"] .theme-buzz-label { text-transform: none; }
-[data-pack-custom="true"] .theme-buzz:enabled { background: var(--theme-accent); color: var(--theme-background); border-color: var(--theme-buzz-edge); box-shadow: 0 8px 0 var(--theme-buzz-edge), inset 0 10px 20px #ffffff4d; }
-[data-pack-custom="true"] .theme-buzz:enabled:hover { background: var(--theme-hover); }
-[data-pack-custom="true"] .theme-buzz:enabled:active { box-shadow: inset 0 10px 20px #ffffff4d; }
-[data-pack-custom="true"] .theme-buzz:disabled { background: var(--theme-raised); }
+/* Competitive mode listens for early presses while the button still looks locked. */
+[data-pack-custom="true"] .theme-buzz { background: var(--theme-raised); }
+[data-pack-custom="true"] .theme-buzz[data-buzz-ready="true"] { background: var(--theme-accent); color: var(--theme-background); border-color: var(--theme-buzz-edge); box-shadow: 0 8px 0 var(--theme-buzz-edge), inset 0 10px 20px #ffffff4d; }
+[data-pack-custom="true"] .theme-buzz[data-buzz-ready="true"]:hover { background: var(--theme-hover); }
+[data-pack-custom="true"] .theme-buzz[data-buzz-ready="true"]:active { box-shadow: inset 0 10px 20px #ffffff4d; }
 [data-pack-custom="true"] .active-question-enter-shell--surprise::before {
     background: radial-gradient(circle at center, var(--theme-entrance-glow), transparent 51%);
 }

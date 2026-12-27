@@ -336,7 +336,7 @@ await check('deadline clock: no periodic renders, exact transitions, calibration
         render([]); assert.equal(h.timers.size, 0);
     } finally { h.dispose(); delete globalThis.__performanceTest; }
 });
-await check('buzzer hook: unlock, local grace expiry, no 50ms polling, and stale click protection', async () => {
+await check('buzzer hook: unlock, grace expiry, no polling, stale clicks, competitive resets and clock corrections', async () => {
     const h = hookHarness();
     const room = { buzzerPolicyVersion: 1, buzzerRoundId: 'race', activeQuestionId: 'q', status: 'playing', players: { player: { isHost: false } } };
     const race = { raceId: 'race', questionId: 'q', phase: 'open', openedAt: 100000, openingDelayMs: 2000, attempts: {}, penalties: {} };
@@ -350,7 +350,9 @@ await check('buzzer hook: unlock, local grace expiry, no 50ms polling, and stale
             '../actions/buzzerActions': 'export const finalizeBuzz = async () => {}; export const recordEarlyBuzz = async () => true; export const submitBuzz = async () => "accepted";'
         });
         const roomRef = { id: 'game', path: 'rooms/game' };
-        const render = () => h.render(() => useBuzzer({ room, roomRef, uid: 'player', isHost: false, isSpectator: false, serverNow: h.now, clockSyncKey: 0 }));
+        let offset = 0;
+        const serverNow = () => h.now() + offset;
+        const render = () => h.render(() => useBuzzer({ room, roomRef, uid: 'player', isHost: false, isSpectator: false, serverNow, clockSyncKey: offset }));
         render(); let state = render(); assert.equal(state.canClick, false);
         const before = h.updates(); h.advance(1900); assert.equal(h.updates(), before);
         h.advance(102); state = render(); state = render(); assert.equal(state.canClick, true);
@@ -361,6 +363,50 @@ await check('buzzer hook: unlock, local grace expiry, no 50ms polling, and stale
         state = render(); assert.equal(state.canClick, false);
         assert.equal(h.timers.size, 0);
         sync.status = 'failed'; state = render(); assert.equal(state.canClick, false); assert.equal(state.error, 'buzzSyncFailed');
+
+        sync.status = 'synced';
+        room.trueCompetitiveMode = true;
+        const openQuestion = (id) => {
+            room.activeQuestionId = id;
+            room.buzzerRoundId = id;
+            sync.data = { ...race, raceId: id, questionId: id, phase: 'open', firstAcceptedAt: null, openedAt: serverNow(), penalties: {} };
+            render();
+            return render();
+        };
+        state = openQuestion('competitive');
+        assert.ok(state.canClick && !state.unlocked && !state.penalized);
+        h.advance(1999);
+        assert.equal(await render().press(), 'early');
+        assert.ok(render().penalized);
+
+        // A new question clears even an unexpired local penalty.
+        const previousPress = state.press;
+        state = openQuestion('next');
+        assert.equal(await previousPress(), 'ignored');
+        assert.ok(state.canClick && !state.unlocked && !state.penalized);
+        h.advance(2000);
+        state = render();
+        assert.equal(state.status, 'buzzReady');
+        offset -= 100; // Correction between the ready render and the click.
+        assert.equal(await state.press(), 'accepted');
+        assert.equal(render().penalized, false);
+
+        state = openQuestion('resync');
+        assert.ok(!state.unlocked);
+        h.advance(2000);
+        render(); render();
+        offset -= 100;
+        assert.equal(render().status, 'buzzReady');
+        // A newly received personal penalty takes precedence over prior readiness.
+        sync.data.penalties.player = sync.data.openedAt + 4500;
+        state = render();
+        assert.ok(state.penalized && !state.canClick);
+        h.advance(2600);
+        render(); render();
+        offset -= 100;
+        state = render();
+        assert.ok(state.unlocked && !state.penalized);
+        assert.equal(await state.press(), 'accepted');
     } finally { h.dispose(); delete globalThis.__performanceTest; }
 });
 await check('subscription hook: stable data across metadata/status updates, grouped reconnect, and identity cleanup', async () => {

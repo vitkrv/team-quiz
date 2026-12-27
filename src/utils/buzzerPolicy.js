@@ -24,17 +24,22 @@ export const collectionDeadline = (race) => timestampMillis(race?.firstAcceptedA
 
 // Local grace only controls input. Firestore still enforces the commit deadline.
 export function buzzInputState({ race, uid, eligible, online, pending, submitted, competitive, localPenalty = 0,
-    now, monotonicNow, origin }) {
+    now, monotonicNow, origin, readyUnlockAt }) {
     const active = Boolean(eligible && ['open', 'collecting'].includes(race?.phase)
         && !race.attempts[uid] && !submitted);
-    const unlocked = active && now >= Math.max(personalUnlockAt(race, uid), localPenalty);
+    // A clock correction cannot undo a displayed unlock. A new penalty changes
+    // the deadline, and collection still uses the current server estimate.
+    const unlockAt = Math.max(personalUnlockAt(race, uid), localPenalty);
+    const reachedUnlock = readyUnlockAt === unlockAt || now >= unlockAt;
+    const unlocked = active && reachedUnlock;
+    const penalized = Boolean(localPenalty || race?.penalties[uid]) && !reachedUnlock;
     const collecting = race?.phase === 'collecting';
     const collectionClosed = collecting && now >= collectionDeadline(race);
     const grace = origin === null || monotonicNow - origin < BUZZ_LOCAL_GRACE_MS;
     const canSubmit = unlocked && (!collectionClosed || grace);
     const canPenalize = active && race.phase === 'open' && competitive && !unlocked
         && !race.penalties[uid] && !localPenalty;
-    return { unlocked, canClick: Boolean(online && !pending && (canSubmit || canPenalize)),
+    return { unlocked, penalized, canClick: Boolean(online && !pending && (canSubmit || canPenalize)),
         collecting, collectionClosed };
 }
 export const rankBuzzAttempts = (attempts) => Object.values(attempts).sort((a, b) => (

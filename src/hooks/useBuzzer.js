@@ -62,20 +62,22 @@ export default function useBuzzer({ room, roomRef, uid, isHost, isSpectator, ser
     const now = useDeadlineClock(enabled && current && !room.answerRevealed && !room.buzzedPlayerId
         ? [...(eligible ? [unlockAt] : []), ...(current.phase === 'collecting' ? [collectionDeadline(current)] : [])]
         : [], serverNow, clockSyncKey);
-    const { unlocked, canClick, collecting, collectionClosed } = buzzInputState({
-        race: current, uid, eligible, online, pending, submitted, competitive: room.trueCompetitiveMode,
-        localPenalty, now, monotonicNow: performance.now(), origin: origin?.key === key ? origin.monotonic : null
+    const raceOrigin = origin?.key === key ? origin : null;
+    const inputAt = (time, connected, readyUnlockAt = raceOrigin?.unlockAt) => buzzInputState({
+        race: current, uid, eligible, online: connected, pending, submitted, competitive: room.trueCompetitiveMode,
+        localPenalty, now: time, monotonicNow: performance.now(), origin: raceOrigin?.monotonic ?? null, readyUnlockAt
     });
+    const { unlocked, penalized, canClick, collecting, collectionClosed } = inputAt(now, online);
 
     useLayoutEffect(() => {
-        if (!unlocked || !canClick || origin?.key === key) return;
-        const saved = readOrigin(key);
-        const fallback = resumedQuestion && firstRace.current === room.buzzerRoundId;
+        if (!unlocked || !canClick || raceOrigin?.unlockAt === unlockAt) return;
+        const saved = raceOrigin ? 0 : readOrigin(key);
+        const fallback = !raceOrigin && resumedQuestion && firstRace.current === room.buzzerRoundId;
         const clock = createReactionOrigin({ savedAt: saved, fallbackAt: fallback ? unlockAt : 0,
             wallNow: Date.now(), serverNow: serverNow(), monotonicNow: performance.now() });
-        setOrigin({ key, monotonic: clock.monotonic });
+        setOrigin({ key, unlockAt, monotonic: clock.monotonic });
         storeOrigin(key, clock.wall);
-    }, [unlocked, canClick, origin, key, resumedQuestion, room.buzzerRoundId, unlockAt, serverNow]);
+    }, [unlocked, canClick, raceOrigin, key, resumedQuestion, room.buzzerRoundId, unlockAt, serverNow]);
 
     useEffect(() => {
         if (!enabled || !isHost || current?.phase !== 'collecting' || room.answerRevealed || room.status !== 'playing') return undefined;
@@ -96,16 +98,14 @@ export default function useBuzzer({ room, roomRef, uid, isHost, isSpectator, ser
     }, [enabled, isHost, current, room.answerRevealed, room.status, roomRef, uid, serverNow]);
 
     const press = async () => {
-        const input = buzzInputState({ race: current, uid, eligible, online: navigator.onLine, pending, submitted,
-            competitive: room.trueCompetitiveMode, localPenalty, now: serverNow(), monotonicNow: performance.now(),
-            origin: origin?.key === key ? origin.monotonic : null });
-        if (!input.canClick || busy.current) return 'ignored';
+        const input = inputAt(serverNow(), navigator.onLine, unlocked && canClick ? unlockAt : undefined);
+        if (!input.canClick || busy.current || activeKey.current !== key) return 'ignored';
         busy.current = true; setPending(true); setError(null); setOutcome(null);
         const raceId = current.raceId;
         const operationId = generateId();
         const early = !input.unlocked;
         // Capture before the first await. Network delay/retries never change ranking.
-        const reactionMs = Math.max(0, performance.now() - (origin?.monotonic ?? performance.now()));
+        const reactionMs = Math.max(0, performance.now() - (raceOrigin?.monotonic ?? performance.now()));
         if (early) setLocalPenalty(personalUnlockAt(current, uid) + EARLY_BUZZ_DELAY_MS);
         try {
             if (early) {
@@ -138,7 +138,7 @@ export default function useBuzzer({ room, roomRef, uid, isHost, isSpectator, ser
         : canClick && unlocked ? 'buzzReady' : null);
 
     return { enabled, reconnect: sync.reconnect, race: current, unlocked, canClick, press, pending, error: visibleError, status, online,
-        penalized: Boolean(localPenalty || current?.penalties[uid]) && now < unlockAt,
+        penalized,
         collecting,
         waitingForHost: collecting && collectionClosed };
 }
