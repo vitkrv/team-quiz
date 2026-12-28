@@ -1,6 +1,7 @@
 import { getRoundCategories } from '../../utils/packRounds';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Loader2, Shuffle, X } from 'lucide-react';
+import { HelpCircle, Loader2, Shuffle, X } from 'lucide-react';
+import CategoryHintDialog from '../../components/CategoryHintDialog';
 import {
     SURPRISE_PLAYER_DRAW_MS,
     SURPRISE_PLAYER_DRAW_RESULT_HOLD_MS,
@@ -43,6 +44,40 @@ const findQuestionContext = (categories, questionId) => {
 
     return { category: null, question: null };
 };
+
+function CategoryTile({ category, isHost, disabled, t }) {
+    const [open, setOpen] = useState(false);
+    const name = category.name || t('categoryFallback');
+    const tileClass = 'flex h-16 items-center justify-center rounded-lg border-2 border-blue-500 theme-secondary-border bg-blue-900 theme-question-surface p-2 text-center shadow-md shadow-black/50 md:h-24 md:p-3';
+    const label = (
+        <span className="min-w-0 break-words text-xs font-bold uppercase leading-tight tracking-wide text-blue-100 drop-shadow-md md:text-base">
+            {name}
+        </span>
+    );
+
+    if (!isHost || typeof category.hostHint !== 'string' || !category.hostHint.trim()) {
+        return <div className={tileClass}>{label}</div>;
+    }
+
+    return (
+        <>
+            <button
+                type="button"
+                disabled={disabled}
+                aria-haspopup="dialog"
+                onClick={() => setOpen(true)}
+                className={`${tileClass} relative px-5 hover:bg-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white md:px-6`}
+            >
+                {label}
+                <span className="sr-only">{t('hostHint')}</span>
+                <HelpCircle aria-hidden="true" size={15} className="absolute right-1 top-1 text-blue-100 theme-text" />
+            </button>
+            {open && !disabled && (
+                <CategoryHintDialog name={name} hint={category.hostHint} onClose={() => setOpen(false)} t={t} />
+            )}
+        </>
+    );
+}
 
 function SurprisePlayerModal({ players, question, onPick, onClose, isPending, error, t }) {
     const playerEntries = getSurprisePlayerEntries(players);
@@ -311,11 +346,7 @@ export default function BoardView({ room, roomRef, user, isHost, isSpectator = f
                     >
                         {categories.map((cat, i) => (
                             <div key={cat.id || i} className="flex min-h-0 flex-col gap-2 md:gap-4">
-                                <div className="flex h-16 items-center justify-center rounded-lg border-2 border-blue-500 theme-secondary-border bg-blue-900 theme-question-surface p-2 text-center shadow-md shadow-black/50 md:h-24 md:p-3">
-                                    <span className="text-xs font-bold uppercase leading-tight tracking-wide text-blue-100 drop-shadow-md md:text-base">
-                                        {cat.name}
-                                    </span>
-                                </div>
+                                <CategoryTile category={cat} isHost={isHost} disabled={isSelectionPending || Boolean(surprisePlayerDraw)} t={t} />
 
                                 <div
                                     className="grid min-h-0 flex-1 gap-2 md:gap-4"

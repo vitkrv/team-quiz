@@ -615,7 +615,10 @@ hints show nothing; meaningful line breaks are preserved.
 
 During each round's category introductions, the host sees the category hint
 beneath its name as centered italic text in the title's theme color, with a smaller
-matching hint heading and no background or border. During an active question, the host sees its hint immediately
+matching hint heading and no background or border. On the board, only the host sees
+a small question mark in the top-right corner of categories with a hint. Selecting
+anywhere on that category header opens the hint in a dialog. Close it with the
+close button, Escape, or a backdrop click. During an active question, the host sees its hint immediately
 before the Answer section, before and after reveal, for Buzz, Surprise, and Text
 Answers. Contestants, spectators, and player-style pack previews never render
 hints. This is UI-only visibility: hints remain in shared pack data, like answers.

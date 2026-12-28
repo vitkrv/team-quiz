@@ -8,6 +8,7 @@ export const LANGUAGES = [
 const translations = {
     en: {
         hostHint: 'Hint for Host',
+        closeCategoryHint: 'Close category hint',
         hostHintOptional: 'Hint for Host (optional)',
         hostHintCount: '{count} / {max} characters',
         invalidHostHint: 'Host hints must be text of no more than 200 characters.',
@@ -801,6 +802,7 @@ const translations = {
     },
     uk: {
         hostHint: 'Підказка для ведучого',
+        closeCategoryHint: 'Закрити підказку до категорії',
         hostHintOptional: 'Підказка для ведучого (необов’язково)',
         hostHintCount: '{count} / {max} символів',
         invalidHostHint: 'Підказки для ведучого мають бути текстом до 200 символів.',
