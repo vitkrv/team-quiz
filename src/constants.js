@@ -1,3 +1,4 @@
+export const MAX_CONTESTANTS = 30;
 export const HOST_AVATAR = '👑';
 
 export const ANIMAL_AVATARS = ['🦊', '🐼', '🐨', '🐯', '🦁', '🐮', '🐸', '🐵', '🐔', '🐧', '🦅', '🦉', '🐺', '🐗', '🐴', '🦄', '🐝', '🐛', '🦋', '🐢', '🐍', '🐙', '🦑', '🦞', '🦀', '🐡', '🐠', '🐬', '🐳', '🦖', '🦕', '🐉'];

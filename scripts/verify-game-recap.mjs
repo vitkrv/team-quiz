@@ -17,8 +17,8 @@ export async function verifyGameRecap({ actions, check, denied, hostDb, playerDb
     });
     const players = { host: { name: 'host', score: 0, isHost: true, avatar: '🎙️' },
         player: { name: 'player', score: 0, isHost: false, avatar: '🦊' }, late: { name: 'late', score: 0, isHost: false, avatar: '🐱' } };
-    for (let i = 0; i < 18; i++) players[`offline${i}`] = { name: `Offline ${i}`, score: 0, isHost: false, avatar: '🐻' };
-    const pack = { ownerId: 'host', isPublic: false, name: 'Recap pack', iconEmoji: '🧠', categories: [{ id: 'cat', name: 'Science', questions: Array.from({ length: 25 }, (_, i) => ({ id: `q${i}`, text: `Question ${i}`, answer: `Answer ${i}`, points: 100 })) }] };
+    for (let i = 0; i < 28; i++) players[`offline${i}`] = { name: `Offline ${i}`, score: 0, isHost: false, avatar: '🐻' };
+    const pack = { ownerId: 'host', isPublic: false, name: 'Recap pack', iconEmoji: '🧠', categories: [{ id: 'cat', name: 'Science', questions: Array.from({ length: 35 }, (_, i) => ({ id: `q${i}`, text: `Question ${i}`, answer: `Answer ${i}`, points: 100 })) }] };
     await setDoc(ref(hostDb, 'packs', 'recap-pack'), pack);
     const id = await actions.createRoom({ hostId: 'host', packId: 'recap-pack', pack, status: 'lobby', trueCompetitiveMode: true,
         players, activeQuestionId: null, answerRevealed: false, buzzedPlayerId: null, buzzTimestamp: null,
@@ -83,10 +83,10 @@ export async function verifyGameRecap({ actions, check, denied, hostDb, playerDb
         assert.equal((await read()).players.player.categories.cat.points, -50);
         await denied(getDocs(collection(roomRef(playerDb, id), 'history')));
     });
-    // Use real host actions to give all 20 participants a shared correct-answer award.
-    await check('twenty participants retain shared achievements and score projections', async () => {
+    // Use real host actions to give all 30 participants a shared correct-answer award.
+    await check('thirty participants retain shared achievements and score projections', async () => {
         const recipients = Object.keys(players).filter((uid) => uid !== 'host' && uid !== 'late');
-        for (let i = 1; i < 20; i++) {
+        for (let i = 1; i < 30; i++) {
             const qid = `q${i}`, uid = recipients[i - 1];
             await updateDoc(hostRoom, { activeQuestionId: qid, answerRevealed: false, buzzedPlayerId: uid, surpriseRound: null });
             await actions.updateRoom(hostRoom, { answerRevealed: true, [`questionStates.${qid}`]: 'done',
@@ -94,9 +94,9 @@ export async function verifyGameRecap({ actions, check, denied, hostDb, playerDb
                 history: [event('answer_correct', 'host', { playerId: uid, questionId: qid, points: 100 })] });
         }
         const summary = await read();
-        assert.equal(getAchievements(summary).find((a) => a.id === 'correct').playerIds.length, 20);
+        assert.equal(getAchievements(summary).find((a) => a.id === 'correct').playerIds.length, 30);
     });
-    await check('failed finalization rolls back; concurrent finish persists 20 offline profiles within rules limits', async () => {
+    await check('failed finalization rolls back; concurrent finish persists 30 offline profiles within rules limits', async () => {
         const profilePath = (db, uid) => doc(db, 'artifacts', namespace, 'users', uid, 'gameAchievements', id);
         // An existing immutable record forces the whole transaction to fail.
         await setDoc(profilePath(seedDb, 'player'), { blocker: true });
@@ -129,7 +129,7 @@ export async function verifyGameRecap({ actions, check, denied, hostDb, playerDb
         const room = (await getDocFromServer(hostRoom)).data();
         await setDoc(ref(seedDb, 'roomCodes', room.roomCode), { gameId: 'AnotherGame0000000001' });
         assert.equal('pack' in room || 'history' in room, false);
-        assert.ok((await getDocs(collection(roomRef(spectatorDb, id), 'recapScores'))).size >= 20);
+        assert.ok((await getDocs(collection(roomRef(spectatorDb, id), 'recapScores'))).size >= 30);
         await denied(getDocs(collection(roomRef(spectatorDb, id), 'history')));
         const batch = writeBatch(hostDb);
         batch.update(hostRoom, { 'players.player.score': 9999 });

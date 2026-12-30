@@ -1,7 +1,7 @@
 import { createHistoryItem } from './gameActions';
 import { appendHistory, runRoomTransaction, textAnswerTimesRef, updateRoomInTransaction } from './gameStorage';
 import { bulkTextAnswerBlockReason, textAssessmentDecision, validSignedTextPoints, moveTextAnswer, normalizeTextAnswer, pickNextTextAnswerPlayer, projectTextAnswerScore, textAnswerBlockReason } from '../utils/textAnswerPolicy';
-import { FieldPath } from 'firebase/firestore';
+import { FieldPath, getDocFromServer, writeBatch } from 'firebase/firestore';
 
 export async function saveTextAnswerVisibility(roomRef, sessionId, actorId, revision, showAnswers) {
     if (typeof showAnswers !== 'boolean') throw new Error('Invalid answer visibility');
@@ -61,6 +61,24 @@ export async function submitTextAnswer(roomRef, sessionId, actorId, value, elaps
     const answer = normalizeTextAnswer(value);
     if (answer === null) throw new Error('Invalid answer');
     if (elapsedMs !== undefined && (!Number.isSafeInteger(elapsedMs) || elapsedMs < 0)) throw new Error('Invalid answer time');
+    // The timing document's rules check the session ID and open phase at commit.
+    // Field-level writes avoid retrying against every other contestant's submission.
+    if (elapsedMs !== undefined) {
+        const room = (await getDocFromServer(roomRef)).data();
+        if (textAnswerBlockReason(room, sessionId, actorId, 'submit')) return 'stale';
+        if (room.textAnswerRound.answers[actorId] !== answer) {
+            const batch = writeBatch(roomRef.firestore);
+            batch.update(roomRef, new FieldPath('textAnswerRound', 'answers', actorId), answer);
+            batch.set(textAnswerTimesRef(roomRef, sessionId), { elapsedMs: { [actorId]: elapsedMs } }, { merge: true });
+            try {
+                await batch.commit();
+                return 'saved';
+            } catch (error) {
+                // A duplicate or a host closing the round can race the initial read.
+                if (error.code !== 'permission-denied') throw error;
+            }
+        }
+    }
     return runRoomTransaction(roomRef, async (transaction, room) => {
         if (textAnswerBlockReason(room, sessionId, actorId, 'submit')) return 'stale';
         if (room.textAnswerRound.answers[actorId] !== answer) {

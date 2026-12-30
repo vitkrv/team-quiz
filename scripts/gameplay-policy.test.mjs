@@ -87,12 +87,20 @@ test('game show effects distinguish a confirmed buzz, verdict, correction and ra
     assert.equal(gameMoments(base, { ...base, status: 'round_break' }).entered, 'round_break');
 });
 
+test('text rounds allow 30 contestants plus the host and reject a 31st contestant', () => {
+    const players = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [i, { score: 0 }]));
+    const room = { hostId: 'host', players: { ...players, host: { isHost: true } } };
+    assert.equal(createTextAnswerRound(room, 'q', 's').playerIds.length, 30);
+    room.players.extra = { score: 0 };
+    assert.throws(() => createTextAnswerRound(room, 'q', 's'), /Invalid text answer roster/);
+});
+
 test('bulk changes and surprise points appear only on fresh transitions', () => {
-    const players = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [i, { score: i }]));
+    const players = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [i, { score: i }]));
     const before = { players, activeQuestionId: 'q' };
     const after = { ...before, players: Object.fromEntries(Object.keys(players).map(id => [id, { score: Number(id) + 100 }])),
         textAnswerRound: { scoreDeltas: Object.fromEntries(Object.keys(players).map(id => [id, 100])) } };
-    assert.equal(gameMoments(before, after).changes.size, 20);
+    assert.equal(gameMoments(before, after).changes.size, 30);
     assert.equal(gameMoments(after, { ...after }), null);
     const judged = { ...before, surpriseRound: { answererId: '0', judgeResult: 'correct' } };
     assert.deepEqual(gameMoments(before, judged).changes.get('0'), { delta: 0, verdict: 'hit' });

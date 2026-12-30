@@ -1,3 +1,5 @@
+import { MAX_CONTESTANTS } from './constants.js';
+
 export const DEFAULT_LANGUAGE = 'en';
 
 export const LANGUAGES = [
@@ -377,7 +379,7 @@ const translations = {
         nicknameRequired: 'Enter a nickname to join as a player.',
         roomNotFound: 'Room not found. Check the code.',
         gameAlreadyStarted: 'Game has already started or finished.',
-        roomFull: 'Room is full (max 20 players).',
+        roomFull: `Room is full (max ${MAX_CONTESTANTS} players).`,
         failedToJoinRoom: 'Failed to join room.',
         sharedQuestionPacks: 'Shared Question Packs',
         pickedQuestionPack: 'Question Pack',
@@ -563,7 +565,7 @@ const translations = {
         gameMode: 'Game mode',
         trueCompetitiveMode: 'True Competitive mode',
         trueCompetitiveModeDescription: 'Wrong answers subtract that question value, and buzzing too early delays the player more.',
-        playersCount: 'Players ({count}/20)',
+        playersCount: `Players ({count}/${MAX_CONTESTANTS})`,
         startGame: 'Start Game',
         nextCategory: 'Next category',
         showGameField: 'Show game field',
@@ -1171,7 +1173,7 @@ const translations = {
         nicknameRequired: 'Введіть нікнейм, щоб приєднатися як гравець.',
         roomNotFound: 'Кімнату не знайдено. Перевірте код.',
         gameAlreadyStarted: 'Гра вже почалася або завершилася.',
-        roomFull: 'Кімната заповнена (максимум 20 гравців).',
+        roomFull: `Кімната заповнена (максимум ${MAX_CONTESTANTS} гравців).`,
         failedToJoinRoom: 'Не вдалося приєднатися до кімнати.',
         sharedQuestionPacks: 'Спільні набори питань',
         pickedQuestionPack: 'Набір питань',
@@ -1357,7 +1359,7 @@ const translations = {
         gameMode: 'Режим гри',
         trueCompetitiveMode: 'Справжній змагальний режим',
         trueCompetitiveModeDescription: 'Неправильні відповіді віднімають вартість питання, а передчасне натискання кнопки додатково затримує гравця.',
-        playersCount: 'Гравці ({count}/20)',
+        playersCount: `Гравці ({count}/${MAX_CONTESTANTS})`,
         startGame: 'Почати гру',
         nextCategory: 'Наступна категорія',
         showGameField: 'Показати поле гри',

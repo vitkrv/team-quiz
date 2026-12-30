@@ -35,7 +35,7 @@ sweet surprises, and glowing headings. Available all year.
 - Unrevealed hidden-table cells: 🍬 on every cell.
 
 All 15 contestant avatars are used before balanced repeats; rejoining contestants
-keep their avatar and the host retains the crown. The room supports 20 contestants
+keep their avatar and the host retains the crown. The room supports 30 contestants
 plus the host. Table decoration does not affect hidden point assignment.
 
 ## Wording

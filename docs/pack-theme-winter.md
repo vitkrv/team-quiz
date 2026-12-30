@@ -44,7 +44,7 @@ Use exactly one emoji type in the ordinary-question background, distinct from ev
 
 Snowflakes remain in the ordinary-question background, but ❄️ is not an assignable contestant avatar. Existing saved player avatars are not rewritten by this presentation update.
 
-All 14 contestant avatars are assigned before balanced repeats. Rejoining contestants keep their avatar; the host keeps the crown. Rooms support 20 contestants plus the host. The hidden-table symbol is decorative and does not affect point assignment.
+All 14 contestant avatars are assigned before balanced repeats. Rejoining contestants keep their avatar; the host keeps the crown. Rooms support 30 contestants plus the host. The hidden-table symbol is decorative and does not affect point assignment.
 
 ## 4. Wording
 

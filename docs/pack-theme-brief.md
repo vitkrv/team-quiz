@@ -47,7 +47,7 @@ may contain multiple emoji. Separate list entries with spaces, keep lists nonemp
 and avoid duplicates within each list.
 Fifteen contestant avatars match Halloween's current pool size; another pool size is possible.
 Unused avatars are assigned first, followed by balanced repeats. Rejoining contestants keep
-their avatar; the host keeps the crown. The room still supports 20 contestants plus the host.
+their avatar; the host keeps the crown. The room still supports 30 contestants plus the host.
 
 | Option | Halloween example | Your choice |
 | --- | --- | --- |

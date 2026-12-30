@@ -42,7 +42,7 @@ Use exactly one emoji type in the ordinary-question background, distinct from ev
 | Surprise-question floating background (`surprise`) | 🍿 🌟 🏆 🎟️ 🥂 🎉 |
 | Hidden-table unrevealed cell symbol | 🎟️ |
 
-All 14 contestant avatars are assigned before balanced repeats. Rejoining contestants keep their avatar; the host keeps the crown. Rooms support 20 contestants plus the host. The hidden-table symbol is decorative and does not affect point assignment.
+All 14 contestant avatars are assigned before balanced repeats. Rejoining contestants keep their avatar; the host keeps the crown. Rooms support 30 contestants plus the host. The hidden-table symbol is decorative and does not affect point assignment.
 
 ## 4. Wording
 

@@ -230,9 +230,9 @@ export async function verifyBuzzer({ actions, check, denied, hostDb, playerDb, l
         assert.deepEqual((await read(game.raceRef)).penalties, {});
     });
     let fullRoster, fullConnections;
-    await check('buzzer: 20-player concurrent acceptance has no unexplained contention failures', async () => {
+    await check('buzzer: 30-player concurrent acceptance has no unexplained contention failures', async () => {
         const roster = { host: players.host }, connections = [];
-        for (let i = 0; i < 20; i++) { const uid = `buzz${i}`; roster[uid] = { name: uid, score: 0, isHost: false }; connections.push([uid, client(uid)]); }
+        for (let i = 0; i < 30; i++) { const uid = `buzz${i}`; roster[uid] = { name: uid, score: 0, isHost: false }; connections.push([uid, client(uid)]); }
         game = await make(roster); const id = await unlock(game);
         fullRoster = roster; fullConnections = connections;
         const results = await Promise.allSettled(connections.map(([uid, db], i) => actions.submitBuzz(roomRef(db, game.id), id, uid, 500 + i, uid)));
@@ -250,7 +250,7 @@ export async function verifyBuzzer({ actions, check, denied, hostDb, playerDb, l
             } else assert.equal(race.attempts[uid], undefined);
         });
     });
-    await check('buzzer: seeded 20-player finalization writes history and recap within rules access limits', async () => {
+    await check('buzzer: seeded 30-player finalization writes history and recap within rules access limits', async () => {
         const connections = fullConnections;
         game = await make(fullRoster); await unlock(game);
         const acceptedAt = Timestamp.fromMillis(Date.now() - 2100);
@@ -260,7 +260,7 @@ export async function verifyBuzzer({ actions, check, denied, hostDb, playerDb, l
         await actions.finalizeBuzz(game.host, id, 'host');
         const summary = await read(doc(game.host, 'recap', 'summary'));
         assert.ok(connections.every(([uid]) => summary.players[uid].buzzes === 1));
-        assert.equal((await getDocs(collection(game.host, 'history'))).docs.filter((d) => d.data().type.startsWith('player_buzzed')).length, 20);
+        assert.equal((await getDocs(collection(game.host, 'history'))).docs.filter((d) => d.data().type.startsWith('player_buzzed')).length, 30);
         await actions.handleEndGame(game.host, event('game_finished'));
         assert.equal((await read(game.raceRef)).phase, 'cancelled');
         assert.equal((await read(doc(game.host, 'recap', 'summary'))).finalized, true);

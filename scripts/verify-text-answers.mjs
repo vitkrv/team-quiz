@@ -80,6 +80,8 @@ export async function verifyTextAnswers({ actions, check, denied, hostDb, player
         const times = (target = game.host, sessionId = game.round.id) => doc(target, 'textAnswerTimes', sessionId);
         const submit = (answer, elapsedMs) => actions.submitTextAnswer(game.player, game.round.id, 'player', answer, elapsedMs);
         await denied(setDoc(times(game.player), { elapsedMs: { player: 1 } }));
+        assert.equal(await actions.submitTextAnswer(game.player, 'stale-session', 'player', 'wrong round', 1), 'stale');
+        assert.equal((await read(game.host)).textAnswerRound.answers.player, '');
         assert.equal(await submit('first', 1200), 'saved');
         assert.deepEqual(await read(times()), { elapsedMs: { player: 1200 } });
         assert.equal(await submit('first', 2300), 'saved');
@@ -214,8 +216,8 @@ export async function verifyTextAnswers({ actions, check, denied, hostDb, player
         assert.equal((await read(game.host)).players.player.score, racing[0] === 'saved' ? 105 : 99);
     });
 
-    for (const zero of [false, true]) await check(`bulk text: twenty-player atomic reveal, all zero=${zero}`, async () => {
-        const game = await makeBulk(20);
+    for (const zero of [false, true]) await check(`bulk text: thirty-player atomic reveal, all zero=${zero}`, async () => {
+        const game = await makeBulk(30);
         await actions.closeTextAnswering(game.host, game.round.id, 'host');
         const summaryBefore = await read(doc(game.host, 'recap', 'summary'));
         let revision = 0;
@@ -230,20 +232,20 @@ export async function verifyTextAnswers({ actions, check, denied, hostDb, player
         const summary = await read(doc(game.host, 'recap', 'summary'));
         if (zero) assert.deepEqual(summary, summaryBefore);
         else game.ids.forEach((uid, index) => assert.equal(summary.players[uid][index % 2 ? 'incorrect' : 'correct'], 1));
-        assert.equal((await getDocs(collection(game.host, 'recapScores'))).size, zero ? 0 : 20);
+        assert.equal((await getDocs(collection(game.host, 'recapScores'))).size, zero ? 0 : 30);
         const events = (await getDocs(collection(game.host, 'history'))).docs.filter((d) => d.id.startsWith(`text_${game.round.id}_`));
-        assert.equal(events.length, 20);
+        assert.equal(events.length, 30);
         assert.equal(await revealBulk(game, revision), 'stale');
     });
 
     await check('bulk text: grouped proofs reject missing records, forged scores and profile changes', async () => {
-        const game = await makeBulk(20);
+        const game = await makeBulk(30);
         await actions.closeTextAnswering(game.host, game.round.id, 'host');
         const before = await read(game.host), round = before.textAnswerRound;
-        const completion = { textAnswerRound: { ...round, phase: 'complete', reviewIndex: 20, scoreDeltas: round.draftPoints },
+        const completion = { textAnswerRound: { ...round, phase: 'complete', reviewIndex: 30, scoreDeltas: round.draftPoints },
             answerRevealed: true, 'questionStates.text-question-0': 'done', mediaPlayback: null };
         await denied(updateDoc(game.host, completion));
-        for (const [index, field, value] of [[0, 'score', 101], [17, 'score', 101], [7, 'name', 'forged']]) {
+        for (const [index, field, value] of [[0, 'score', 101], [17, 'score', 101], [22, 'name', 'forged'], [27, 'name', 'forged'], [7, 'name', 'forged']]) {
             const batch = writeBatch(hostDb);
             batch.update(game.host, { ...completion, [`players.${game.ids[index]}.${field}`]: value });
             round.playerIds.forEach((uid, i) => {
@@ -259,15 +261,15 @@ export async function verifyTextAnswers({ actions, check, denied, hostDb, player
         assert.equal(await revealBulk(game, 0), 'revealed');
     });
 
-    await check('bulk text: twenty-player legacy room retains embedded history and bounded proofs', async () => {
-        const game = await makeBulk(20, true);
+    await check('bulk text: thirty-player legacy room retains embedded history and bounded proofs', async () => {
+        const game = await makeBulk(30, true);
         await actions.closeTextAnswering(game.host, game.round.id, 'host');
         for (const [index, uid] of game.ids.entries()) await saveBulk(game, index, uid, index % 2 ? -100 : 200);
-        assert.equal(await revealBulk(game, 20), 'revealed');
+        assert.equal(await revealBulk(game, 30), 'revealed');
         const after = await read(game.host);
-        assert.equal(after.history.filter((e) => e.type.startsWith('text_answer_')).length, 20);
+        assert.equal(after.history.filter((e) => e.type.startsWith('text_answer_')).length, 30);
         game.ids.forEach((uid, i) => assert.equal(after.players[uid].score, i % 2 ? 0 : 300));
-        assert.equal((await getDocs(collection(game.host, 'history'))).docs.filter((d) => d.id.startsWith(`text_${game.round.id}_`)).length, 4);
+        assert.equal((await getDocs(collection(game.host, 'history'))).docs.filter((d) => d.id.startsWith(`text_${game.round.id}_`)).length, 6);
         await resume(game);
         assert.equal((await read(game.host)).textAnswerRound, null);
     });
@@ -344,13 +346,13 @@ export async function verifyTextAnswers({ actions, check, denied, hostDb, player
         assert.equal((await read(game.host)).answerRevealed, false);
     });
 
-    await check('text answers: 20 simultaneous submissions retain all latest answers and server closure freezes them', async () => {
-        const game = await make(false, 20);
+    await check('text answers: 30 simultaneous submissions retain all latest answers and server closure freezes them', async () => {
+        const game = await make(false, 30);
         const targets = game.ids.map((uid) => roomRef(uid === 'player' ? playerDb : client(uid), game.id));
         const results = await Promise.all(targets.map((target, i) => stage(`submit ${game.ids[i]}`, () => actions.submitTextAnswer(target, game.round.id, game.ids[i], `answer-${i}`, i))));
         assert.ok(results.every((value) => value === 'saved'));
         const answers = (await read(game.host)).textAnswerRound.answers;
-        assert.equal(Object.values(answers).filter(Boolean).length, 20);
+        assert.equal(Object.values(answers).filter(Boolean).length, 30);
         await Promise.all(targets.map((target, i) => actions.submitTextAnswer(target, game.round.id, game.ids[i], `last-${i}`, i + 1000)));
         const racing = await Promise.all([actions.submitTextAnswer(game.player, game.round.id, 'player', 'racing', 5000),
             actions.closeTextAnswering(game.host, game.round.id, 'host')]);
@@ -368,6 +370,11 @@ export async function verifyTextAnswers({ actions, check, denied, hostDb, player
         assert.equal(await reveal(game, 0), 'revealed');
         for (let index = 0; index < game.ids.length; index++) {
             assert.equal((await read(game.host)).textAnswerRound.answerVisible, true);
+            if (index === 28) {
+                const reordered = [...game.ids];
+                [reordered[28], reordered[29]] = [reordered[29], reordered[28]];
+                await denied(updateDoc(game.host, { 'textAnswerRound.playerIds': reordered }));
+            }
             assert.equal(await reveal(game, index), 'stale');
             assert.equal(await judge(game, index, 'accept', 1), 'judged');
         }

@@ -317,13 +317,13 @@ try {
             const pool = actions.getPackTheme(themeId).avatars;
             assert.equal(new Set(pool).size, pool.length);
             const players = { host: { isHost: true, avatar: '👑' } };
-            for (let index = 0; index < 20; index++) {
+            for (let index = 0; index < 30; index++) {
                 const uid = 'theme-player-' + index;
                 players[uid] = { avatar: actions.choosePlayerAvatar(players, uid, themeId, () => 0) };
                 if (index === pool.length - 1) assert.equal(new Set(Object.values(players).filter(p => !p.isHost).map(p => p.avatar)).size, pool.length);
             }
             const counts = pool.map(a => Object.values(players).filter(p => p.avatar === a).length);
-            assert.equal(Math.max(...counts), 2);
+            assert.equal(Math.max(...counts), Math.ceil(30 / pool.length));
             assert.equal(actions.choosePlayerAvatar(players, 'theme-player-0', themeId), players['theme-player-0'].avatar);
             const vacated = players['theme-player-10'].avatar;
             delete players['theme-player-10'];
@@ -337,23 +337,25 @@ try {
             const themedRoom = roomRef(hostDb, themedId);
             assert.equal((await getDocFromServer(themedRoom)).data().themeId, themeId);
             await updateDoc(roomRef(seedDb, themedId), { players: { host: { name: 'host', score: 0, isHost: true, avatar: '👑' } } });
-            for (let batch = 0; batch < 5; batch++) {
-                await Promise.all(Array.from({ length: 4 }, async (_, offset) => {
-                    const uid = 'theme-' + (batch * 4 + offset);
+            for (let batch = 0; batch < 10; batch++) {
+                await Promise.all(Array.from({ length: 3 }, async (_, offset) => {
+                    const uid = 'theme-' + (batch * 3 + offset);
                     const db = client(uid);
                     const target = roomRef(db, themedId);
                     await runTransaction(db, async transaction => {
                         const room = (await transaction.get(target)).data();
-                        assert.ok(Object.keys(room.players).length < 21);
+                        assert.ok(Object.keys(room.players).length < 31);
                         transaction.update(target, { ['players.' + uid]: { name: uid, isHost: false, score: 0, avatar: actions.choosePlayerAvatar(room.players, uid, room.themeId) } });
                     });
                 }));
             }
             const joined = (await getDocFromServer(themedRoom)).data().players;
-            assert.equal(Object.keys(joined).length, 21);
+            assert.equal(Object.keys(joined).length, 31);
+            await denied(updateDoc(roomRef(playerDb, themedId), { 'players.player': { name: 'extra', isHost: false, score: 0 } }));
+            await updateDoc(roomRef(client('theme-0'), themedId), { 'players.theme-0.name': 'Returning' });
             const avatarCounts = actions.getPackTheme(themeId).avatars.map(a => Object.values(joined).filter(p => p.avatar === a).length);
-            assert.equal(Math.min(...avatarCounts), 1);
-            assert.equal(Math.max(...avatarCounts), 2);
+            assert.equal(Math.min(...avatarCounts), Math.floor(30 / avatarCounts.length));
+            assert.equal(Math.max(...avatarCounts), Math.ceil(30 / avatarCounts.length));
             await denied(updateDoc(themedRoom, { themeId: 'default' }));
             await denied(updateDoc(roomRef(playerDb, themedId), { themeId: 'default' }));
             await denied(updateDoc(themedRoom, { themeId: deleteField() }));

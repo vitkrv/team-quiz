@@ -43,7 +43,7 @@ source references, not theme tokens to import. Colors vary by screen and state.
 - Unrevealed hidden-table cells: each generated cell's own `icon`; no theme override.
 
 The 32-avatar contestant pool uses unused avatars first, then balanced repeats if
-needed. A room allows 20 contestants plus the crowned host, so new assignments can
+needed. A room allows 30 contestants plus the crowned host, so new assignments can
 stay unique within that capacity. Rejoining contestants keep an avatar in the pool.
 Table icons are separate from contestant avatar assignment and hidden point values.
 

@@ -20,13 +20,19 @@ The Emulator cannot establish deployed IAM, Firebase token acceptance or index r
 ## Text answers for all players
 
 The single `npm run test:storage` entry point includes real-action/rule checks for
-per-question text mode: Unicode limits, replacing answers, 20 simultaneous
+per-question text mode: Unicode limits, replacing answers, 30 simultaneous
 contestants, closure races, immutable frozen submissions, role/forgery rejection,
 initial reveal followed by automatic answer advancement on judgment,
 standard/competitive custom scoring, blank answers,
 Skip neutrality, duplicate host requests, recap/history/reversals, media sessions,
 round breaks, legacy packs and Finish cleanup. No submitted answer text is retained
 in history or recap. `npm run test:gameplay` covers the corresponding pure policies.
+
+For timed submissions, the client reads the room and batches the contestant's
+answer and elapsed time. The timing rules recheck the session ID and open phase
+at commit, so a concurrent close or question change rejects both writes together.
+Untimed submissions, unchanged answers and permission-denied retries use the
+room transaction to check the current state.
 
 For release, validate the checked-in Firestore rules, deploy them before the new
 frontend only when authorized, and reload older clients before playing text-enabled
@@ -72,14 +78,14 @@ deployments were performed.
 The existing storage entry point also covers bulk draft persistence, signed scores
 in both competitive settings, frozen answers, host-only edits, revision conflicts,
 duplicate/concurrent reveals, overflow, legacy rooms, all-zero results, and atomic
-history/recap for 20 contestants. The client-performance script checks draft/reveal
+history/recap for 30 contestants. The client-performance script checks draft/reveal
 coordination without a browser. Answer visibility checks cover its enabled default,
 refresh persistence, host-only updates, stale revisions, locking after reveal, and
 legacy rooms. Non-browser rendering checks verify hidden participant answers,
 host access, the waiting placeholder, and the visible fallback for older rounds.
 
-Bulk completion uses up to four existing history events as atomic validation
-proofs, each checking at most five players. This keeps all 20 score and profile
+Bulk completion uses up to six existing history events as atomic validation
+proofs, each checking at most five players. This keeps all 30 score and profile
 checks within Firestore expression/access limits. Legacy bulk rooms retain their
 embedded history and additionally write those bounded host-only proof records;
 existing sequential legacy rooms do not change. No new collection type or index
@@ -200,10 +206,10 @@ cleanup, and the normal two-probes-per-minute idle budget. The production probe
 uses one read-only transaction attempt, independently of the watch listener.
 
 Buzzer checks exercise concurrent opening and collecting submissions, immutable
-duplicates, stale races, deadlines, and unauthorized writes. The 20-player
+duplicates, stale races, deadlines, and unauthorized writes. The 30-player
 acceptance scenario requires every request to be accepted or legitimately
 deadline-closed; it does not seed successful acceptance. A separate seeded
-20-player scenario verifies maximum-size history/recap finalization.
+30-player scenario verifies maximum-size history/recap finalization.
 
 Pending physical-device checklist (browser testing requires an explicit request):
 
@@ -646,7 +652,7 @@ Release the rules and frontend together when deployment is authorized. Existing 
 
 Pack authors choose Default, Halloween, or Musical Matcha after Prize in the editor. Board and question previews use the draft theme; the editor and pack listings retain their normal appearance. Halloween customizes room colors, decorative text, question backgrounds, and contestant avatars. It does not change gameplay rules.
 
-Room creation snapshots the saved pack theme in an immutable room themeId. Starting still freezes the latest question content, but source theme edits never change an existing room. Shared results retain the room theme after snapshot deletion. Existing packs and rooms default to the original appearance without migration. The Halloween pool uses all 15 avatars and Musical Matcha all 13 before balanced reuse; rejoining players retain their avatars and rooms still support 20 contestants plus the crowned host.
+Room creation snapshots the saved pack theme in an immutable room themeId. Starting still freezes the latest question content, but source theme edits never change an existing room. Shared results retain the room theme after snapshot deletion. Existing packs and rooms default to the original appearance without migration. The Halloween pool uses all 15 avatars and Musical Matcha all 13 before balanced reuse; rejoining players retain their avatars and rooms still support 30 contestants plus the crowned host.
 
 Validate with npm run lint, npm run build, and the single scripts/verify-game-storage.mjs entry point against a dedicated local Firestore Emulator. Publish the updated Firestore rules and frontend together only when deployment is explicitly authorized. No Worker release, indexes, or migration is needed.
 

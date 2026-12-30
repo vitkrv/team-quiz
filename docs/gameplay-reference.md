@@ -33,7 +33,7 @@ create a room or select a pack for play.
 
 1. The host creates a room from an owned or public pack once the profile loads. The host entry and creation history automatically use the saved username, falling back to the Google display name, email prefix or localized Host label. New lobbies store pack display metadata. Scores begin at zero and the host has a crown avatar.
 2. Contestants join using the six-digit code or join link. Names are limited to 18 characters. A saved profile username prefills the editable nickname. Otherwise the Google display name or email prefix is used. Profile edits do not rename existing room entries or historical records. New contestants receive an unused animal avatar and returning participants can retain their avatar and score.
-3. The lobby allows 20 contestants plus one host. A contestant can explicitly leave the lobby, removing their entry.
+3. The lobby allows 30 contestants plus one host. A contestant can explicitly leave the lobby, removing their entry.
 4. Only the host can change competitive mode, and only while the room remains in the lobby.
 5. The start control requires at least one contestant. For new rooms, starting freezes the latest saved pack in a separate immutable version and initializes its questions as `available`. A missing, inaccessible or invalid pack leaves the room in the lobby. A random non-host contestant receives the first selection turn.
 6. The host advances through category previews in pack order, then opens the board. New arrivals once play/preview has begun spectate instead of joining the scoring roster.
@@ -595,7 +595,7 @@ These are current limitations, not requirements to preserve bugs. Addressing the
 
 Pack authors choose Default, Halloween, Musical Matcha, Cosmic Voyage, Movie Premiere, Winter Lodge, or Neon Arcade after Prize in the editor. Board and question previews use the draft theme; the editor and pack listings retain their normal appearance. Halloween customizes room colors, decorative text, question backgrounds, and contestant avatars. It does not change gameplay rules.
 
-Room creation snapshots the saved pack theme in an immutable room themeId. Starting still freezes the latest question content, but source theme edits never change an existing room. Shared results retain the room theme after snapshot deletion. Existing packs and rooms default to the original appearance without migration. The Halloween pool uses all 15 avatars and Musical Matcha all 13 before balanced reuse; rejoining players retain their avatars and rooms still support 20 contestants plus the crowned host.
+Room creation snapshots the saved pack theme in an immutable room themeId. Starting still freezes the latest question content, but source theme edits never change an existing room. Shared results retain the room theme after snapshot deletion. Existing packs and rooms default to the original appearance without migration. The Halloween pool uses all 15 avatars and Musical Matcha all 13 before balanced reuse; rejoining players retain their avatars and rooms still support 30 contestants plus the crowned host.
 
 Validate with npm run lint, npm run build, and the single scripts/verify-game-storage.mjs entry point against a dedicated local Firestore Emulator. Publish the updated Firestore rules and frontend together only when deployment is explicitly authorized. No Worker release, indexes, or migration is needed.
 

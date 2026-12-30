@@ -12,7 +12,7 @@ New rooms use `dataVersion: 2`, `recapVersion: 1`, and `buzzerPolicyVersion: 1`.
 
 ### 01. Enforce host and player permissions in the data layer — P1 — Partially implemented
 
-- **Now:** Rules protect room identity/version fields, storage lifecycle, private history, recap records, and policy-v1 buzzer submissions and lifecycle. They still broadly permit participant updates outside those restrictions; `canJoinLobby` does not enforce unchanged existing player entries or the UI's 21-member capacity. Scores and every host-only action are not independently validated by rules.
+- **Now:** Rules protect room identity/version fields, storage lifecycle, private history, recap records, and policy-v1 buzzer submissions and lifecycle. They still broadly permit participant updates outside those restrictions; `canJoinLobby` does not enforce unchanged existing player entries. Scores and every host-only action are not independently validated by rules.
 - **Change:** Extend action-specific field allowlists and invariants to score changes, player records, admission/capacity, leaving, and remaining host tools. Build on the existing storage/buzzer checks rather than replacing them; define the policy for older rooms explicitly.
 - **User benefit:** Players cannot bypass UI controls to alter scores or disrupt another player's game.
 - **Code basis:** `firestore.rules` (`roomParticipantOrHost`, `canJoinLobby`, room update rule).

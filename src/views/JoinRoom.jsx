@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { runTransaction } from 'firebase/firestore';
 import { ArrowLeft } from 'lucide-react';
 import PackTitle from '../components/PackTitle';
-import { HOST_AVATAR } from '../constants';
+import { HOST_AVATAR, MAX_CONTESTANTS } from '../constants';
 import { db } from '../firebase';
 import { getRoomByCode } from '../actions/roomActions';
 import { trackEvent } from '../services/analytics';
@@ -84,7 +84,7 @@ export default function JoinRoom({ initialCode = '', setView, user, username, se
                 const players = roomData.players || {};
                 const existingPlayer = players[user.uid];
                 const playerCount = Object.keys(players).length;
-                if (!existingPlayer && playerCount >= 21) { // 20 players + 1 host
+                if (!existingPlayer && playerCount >= MAX_CONTESTANTS + 1) {
                     return { error: t('roomFull') };
                 }
 

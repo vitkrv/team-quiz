@@ -1,3 +1,5 @@
+import { MAX_CONTESTANTS } from '../constants.js';
+
 export const TEXT_ANSWER_LIMIT = 40;
 
 export function normalizeTextAnswer(value) {
@@ -26,7 +28,7 @@ export function bulkTextAnswerBlockReason(room, sessionId, actorId, revision) {
 
 export function createTextAnswerRound(room, questionId, id, categoryIndex = 0, questionIndex = 0, assessAllAtOnce = false) {
     const playerIds = Object.keys(room.players).filter((uid) => uid !== room.hostId && !room.players[uid].isHost).sort();
-    if (!playerIds.length || playerIds.length > 20) throw new Error('Invalid text answer roster');
+    if (!playerIds.length || playerIds.length > MAX_CONTESTANTS) throw new Error('Invalid text answer roster');
     return { version: 1, id, questionId, categoryIndex, questionIndex, phase: 'answering', playerIds,
         answers: Object.fromEntries(playerIds.map((uid) => [uid, ''])), reviewIndex: 0, answerVisible: false,
         ...(assessAllAtOnce ? { assessAllAtOnce: true, assessmentRevision: 0, showAnswers: true,
