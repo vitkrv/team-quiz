@@ -976,22 +976,24 @@ function GameRoomContent({ room, roomCode, user, confirmation, onPrepareRoomExit
                 </header>
 
                 <div className="flex min-h-0 flex-1 overflow-hidden">
-                    {/* Sidebar - Players & Scores */}
-                    <aside className="hidden w-64 flex-col overflow-y-auto border-r border-slate-800 theme-border bg-slate-900 theme-room-background md:flex">
-                        <div className="flex items-center justify-between gap-2 p-4 bg-slate-950/50 theme-surface sticky top-0 border-b border-slate-800 theme-border">
+                    {/* Size the row from the play area, independently of the roster length. */}
+                    <aside className="hidden w-64 shrink-0 flex-col [contain:size] border-r border-slate-800 theme-border bg-slate-900 theme-room-background md:flex">
+                        <div className="flex shrink-0 items-center justify-between gap-2 p-4 bg-slate-950/50 theme-surface border-b border-slate-800 theme-border">
                             <h2 className="theme-secondary text-xs font-black uppercase tracking-widest text-slate-300">{t('leaderboard')}</h2>
                             {isHost && <EditAllScoresButton onClick={() => setIsScoreEditorOpen(true)} t={t} />}
                         </div>
-                        <LeaderboardContent
-                            moment={moment} scores={scores} confirmation={confirmation}
-                            room={room}
-                            roomRef={roomRef}
-                            isHost={isHost}
-                            viewerId={user.uid}
-                            now={now}
-                            onEditScore={setScorePlayerId}
-                            t={t}
-                        />
+                        <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
+                            <LeaderboardContent
+                                moment={moment} scores={scores} confirmation={confirmation}
+                                room={room}
+                                roomRef={roomRef}
+                                isHost={isHost}
+                                viewerId={user.uid}
+                                now={now}
+                                onEditScore={setScorePlayerId}
+                                t={t}
+                            />
+                        </div>
                     </aside>
 
                     {/* Main Play Area */}
