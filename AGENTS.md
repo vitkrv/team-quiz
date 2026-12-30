@@ -253,7 +253,7 @@ Coordinate storage-related rule and frontend releases. Older clients must reload
 - New-format history is append-only under `rooms/{gameId}/history`, readable only by the host (not unrelated admins). Player buzz/surprise events must accompany their validated action. Enable history subscriptions only while the host dialog is open.
 - Frozen packs still expose full answers to authorized readers; hiding answers in the UI is not confidentiality. Room-update rules do not independently enforce every gameplay/scoring rule.
 
-New rooms also use immutable `buzzerPolicyVersion: 1`. Keep race lifecycle writes atomic with room transitions; contestants only write their own immutable submission/early penalty to `rooms/{gameId}/buzzer/current`. Host finalization writes winner/history/recap together after the strict two-second server commit window. Reaction measurements and host ranking are trusted; do not describe them as server-verified reactions. Preserve pre-policy room behavior without migration.
+New rooms use immutable `buzzerPolicyVersion: 2` with host-only lobby timing controls in both scoring modes. Keep race transitions atomic. Players update only their own attempt and append their UID in the same write. Preserve the first accepted timestamp deadline and allow early host resolution only after all remaining contestants submit. Personal penalties stay local and count toward reaction time. Report early presses separately for history and recap. Trust client reaction times and host ranking. Preserve v1 and unversioned rooms without migration.
 
 ## Dependency Guidance
 

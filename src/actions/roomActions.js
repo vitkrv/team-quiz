@@ -1,6 +1,6 @@
 import { normalizeThemeId } from '../utils/packTheme';
 import { getAllCategories, getPackRounds, validatePackRounds } from '../utils/packRounds';
-import { BUZZER_POLICY_VERSION } from '../utils/buzzerPolicy';
+import { BUZZER_POLICY_VERSION, DEFAULT_BUZZ_SETTINGS } from '../utils/buzzerPolicy';
 import { createRecapSummary } from '../utils/achievements';
 import { recapRef } from './gameRecap';
 import { collection, doc, getDocFromServer, runTransaction, serverTimestamp } from 'firebase/firestore';
@@ -32,7 +32,7 @@ export async function createRoom(roomData) {
                 if (!previous.exists() || previous.data().status !== 'finished') return false;
             }
             transaction.set(roomRef, {
-                ...liveData, themeId: normalizeThemeId(sourcePack.data().themeId), roomCode, dataVersion: 2, recapVersion: 1, buzzerPolicyVersion: BUZZER_POLICY_VERSION, buzzerRoundId: null,
+                ...liveData, trueCompetitiveMode: Boolean(liveData.trueCompetitiveMode), themeId: normalizeThemeId(sourcePack.data().themeId), roomCode, dataVersion: 2, recapVersion: 1, buzzSettings: DEFAULT_BUZZ_SETTINGS, buzzerPolicyVersion: BUZZER_POLICY_VERSION, buzzerRoundId: null,
                 packSummary: getPackSummary(pack), packVersionId: null, questionStates: {}, scoreHistoryVersion: 1
             });
             transaction.set(codeRef, { gameId: roomRef.id });

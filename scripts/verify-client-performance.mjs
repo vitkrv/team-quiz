@@ -336,6 +336,101 @@ await check('deadline clock: no periodic renders, exact transitions, calibration
         render([]); assert.equal(h.timers.size, 0);
     } finally { h.dispose(); delete globalThis.__performanceTest; }
 });
+await check('direct Buzz host: wait for missing players, resolve immediately on the last press, preserve the deadline', async () => {
+    const h = hookHarness(), calls = [];
+    const room = { buzzerPolicyVersion: 2, buzzerRoundId: 'race', activeQuestionId: 'q', status: 'playing',
+        incorrectBuzzedIds: ['out'], players: { host: { isHost: true }, a: { isHost: false }, b: { isHost: false }, out: { isHost: false } } };
+    const race = { raceId: 'race', questionId: 'q', phase: 'collecting', openingDelayMs: 0,
+        collectionMs: 2000, attempts: { a: { reactionMs: 100 } } };
+    const sync = { data: race, snapshot: { metadata: {} }, status: 'synced' };
+    globalThis.__performanceTest = { ...h, calls, sync };
+    try {
+        const { default: useBuzz } = await bundleHook('src/hooks/useDirectBuzzer.js', {
+            react: 'export const { useEffect, useLayoutEffect, useMemo, useRef, useState } = globalThis.__performanceTest.react;',
+            './useRoomSubscription': 'export default () => globalThis.__performanceTest.sync;',
+            '../actions/buzzerState': 'export const buzzerRef = () => ({});',
+            '../actions/buzzerActions': 'export const finalizeBuzz = async (_,id) => globalThis.__performanceTest.calls.push(id); export const reportEarlyBuzz = async () => {}; export const submitDirectBuzz = async () => {};'
+        });
+        const roomRef = { id: 'game', path: 'rooms/game' };
+        const render = () => h.render(() => useBuzz({ room, roomRef, uid: 'host', isHost: true }));
+        render(); render(); h.advance(200); render();
+        assert.deepEqual(calls, []);
+        race.attempts.b = { reactionMs: 120 }; render(); render();
+        assert.deepEqual(calls, ['race']);
+        await Promise.resolve();
+        room.buzzerRoundId = race.raceId = 'reopened';
+        delete race.attempts.b;
+        render(); render(); h.advance(1500);
+        sync.status = 'failed'; render();
+        h.advance(300); sync.status = 'synced'; render(); render();
+        assert.deepEqual(calls, ['race']);
+        h.advance(205); render();
+        assert.deepEqual(calls, ['race', 'reopened']);
+    } finally { h.dispose(); delete globalThis.__performanceTest; }
+});
+await check('direct Buzz: penalty delays input but keeps the reaction origin, fresh races restart it', async () => {
+    const h = hookHarness(), wall = Date.now;
+    Date.now = h.now;
+    const room = { buzzerPolicyVersion: 2, buzzerRoundId: 'r', activeQuestionId: 'q', status: 'playing',
+        trueCompetitiveMode: true, players: { player: { isHost: false } } };
+    const race = { raceId: 'r', questionId: 'q', phase: 'open', openingDelayMs: 2000, collectionMs: 5000, attempts: {} };
+    const sync = { data: race, snapshot: { metadata: {} }, status: 'synced' };
+    const calls = [];
+    globalThis.__performanceTest = { ...h, sync, calls };
+    try {
+        const { default: useBuzz } = await bundleHook('src/hooks/useDirectBuzzer.js', {
+            react: 'export const { useEffect, useLayoutEffect, useMemo, useRef, useState } = globalThis.__performanceTest.react;',
+            './useRoomSubscription': 'export default () => globalThis.__performanceTest.sync;',
+            '../actions/buzzerState': 'export const buzzerRef = () => ({});',
+            '../actions/buzzerActions': 'export const finalizeBuzz = async () => {}; export const reportEarlyBuzz = async () => {}; export const submitDirectBuzz = async (_,s) => { globalThis.__performanceTest.calls.push(s); return "accepted"; };'
+        });
+        const roomRef = { id: 'game', path: 'rooms/game' };
+        const render = () => h.render(() => useBuzz({ room, roomRef, uid: 'player' }));
+        render(); h.advance(500); await render().press();
+        h.advance(1600); assert.ok(render().penalized);
+        race.phase = 'collecting'; render(); render();
+        h.advance(2600); await render().press();
+        assert.equal(calls[0].reactionMs, 2700);
+        assert.ok(!render().canClick);
+        room.buzzerRoundId = race.raceId = 'next';
+        race.openingDelayMs = 0; race.phase = 'open';
+        render(); render(); h.advance(120); await render().press();
+        assert.equal(calls[1].reactionMs, 120);
+
+        // The question entrance must not count as thinking time, even with a zero lock.
+        room.activeQuestionId = race.questionId = 'immediate';
+        room.buzzerRoundId = race.raceId = 'immediate-race';
+        room.buzzSettings = { openingDelayMs: 0, collectionMs: 2000 };
+        const hidden = () => h.render(() => useBuzz({ room, roomRef, uid: 'player', visible: false }));
+        hidden(); h.advance(750); assert.equal(hidden().canClick, false);
+        render(); render(); h.advance(205); await render().press();
+        assert.equal(calls[2].reactionMs, 205);
+
+        // Regaining the ability to buzz resets the origin, another player's press does not.
+        room.buzzerRoundId = race.raceId = 'reconnect';
+        render(); render(); h.advance(1100);
+        sync.status = 'failed'; assert.equal(render().canClick, false);
+        h.advance(800); sync.status = 'synced'; render(); render();
+        h.advance(70); race.phase = 'collecting'; render(); render();
+        h.advance(90); await render().press();
+        assert.equal(calls[3].reactionMs, 160);
+
+        // Standard games honor the host's lock without listening for early penalties.
+        room.trueCompetitiveMode = false;
+        room.activeQuestionId = race.questionId = 'standard';
+        room.buzzerRoundId = race.raceId = 'standard-race';
+        race.phase = 'open';
+        room.buzzSettings = { openingDelayMs: 1500, collectionMs: 3500 };
+        Object.assign(race, room.buzzSettings);
+        render(); render(); h.advance(1499);
+        assert.equal(render().canClick, false);
+        await render().press();
+        assert.equal(calls.length, 4);
+        h.advance(101); assert.equal(render().canClick, true);
+        await render().press();
+        assert.equal(calls[4].reactionMs, 100);
+    } finally { Date.now = wall; h.dispose(); delete globalThis.__performanceTest; }
+});
 await check('buzzer hook: unlock, grace expiry, no polling, stale clicks, competitive resets and clock corrections', async () => {
     const h = hookHarness();
     const room = { buzzerPolicyVersion: 1, buzzerRoundId: 'race', activeQuestionId: 'q', status: 'playing', players: { player: { isHost: false } } };

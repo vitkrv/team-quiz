@@ -34,7 +34,7 @@ export const HistoryMessage = ({ item, t }) => {
         case 'player_buzzed':
             return <><PlayerName>{details.actorName || fallbackName}</PlayerName> {t('historyViewBuzzed')}</>;
         case 'player_buzzed_late':
-            return <><PlayerName>{details.actorName || fallbackName}</PlayerName> {t(details.timingPolicy === 1 ? (details.deltaMs === 0 ? 'historyReactionTie' : 'historyReactionLate') : 'historyViewBuzzedLate', {
+            return <><PlayerName>{details.actorName || fallbackName}</PlayerName> {t([1, 2].includes(details.timingPolicy) ? (details.deltaMs === 0 ? 'historyReactionTie' : 'historyReactionLate') : 'historyViewBuzzedLate', {
                 playerName: details.playerName || t('playerFallback'),
                 delta: formatBuzzDelta(Number(details.deltaMs) || 0)
             })}</>;

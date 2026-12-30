@@ -68,11 +68,19 @@ export async function verifyBuzzer({ actions, check, denied, hostDb, playerDb, l
         { id: 'surprise', text: 'Surprise', answer: 'Answer', points: 100, isSurpriseQuestion: true }
     ] }] };
     await setDoc(ref(hostDb, 'packs', 'buzz-pack'), pack);
-    const make = async (roster = players) => {
-        const id = await actions.createRoom({ hostId: 'host', packId: 'buzz-pack', pack, status: 'lobby', trueCompetitiveMode: true,
+    const make = async (roster = players, direct = false, settings = { openingDelayMs: 500, collectionMs: 5000 }, trueCompetitiveMode = true) => {
+        const id = await actions.createRoom({ hostId: 'host', packId: 'buzz-pack', pack, status: 'lobby', trueCompetitiveMode,
             players: roster, activeQuestionId: null, answerRevealed: false, buzzedPlayerId: null,
             buzzTimestamp: null, buzzUnlockAt: 0, buzzAttempts: {}, incorrectBuzzedIds: [], history: [event('room_created')] });
         const host = roomRef(hostDb, id);
+        if (!direct) await updateDoc(roomRef(seedDb, id), { buzzerPolicyVersion: 1 });
+        else {
+            const buzzSettings = settings;
+            // A write identical to the defaults is a no-op, so attempt a real change.
+            await denied(updateDoc(roomRef(playerDb, id), { buzzSettings: { openingDelayMs: 500, collectionMs: 5000 } }));
+            await denied(updateDoc(host, { buzzSettings: { ...buzzSettings, collectionMs: 1250 } }));
+            await updateDoc(host, { buzzSettings });
+        }
         await actions.startGame(host, { id: 'host', name: 'host' }, t);
         await updateDoc(host, { status: 'playing' });
         await actions.handlePickQuestion(host, 'q1', 'host', event('question_picked'));
@@ -88,6 +96,86 @@ export async function verifyBuzzer({ actions, check, denied, hostDb, playerDb, l
         const race = await read(game.raceRef);
         await sleep(Math.max(0, race.firstAcceptedAt.toMillis() + 2050 - Date.now()));
     };
+    await check('direct buzz: Standard hosts can customize both timers without enabling penalties', async () => {
+        const settings = { openingDelayMs: 1500, collectionMs: 3500 };
+        const g = await make(players, true, settings, false);
+        const race = await read(g.raceRef);
+        assert.equal((await read(g.host)).trueCompetitiveMode, false);
+        assert.equal(race.openingDelayMs, settings.openingDelayMs);
+        assert.equal(race.collectionMs, settings.collectionMs);
+        await denied(actions.reportEarlyBuzz(g.player, race, 'player', 'player'));
+        await denied(updateDoc(g.host, { buzzSettings: { ...settings, openingDelayMs: 0 } }));
+    });
+    await check('direct buzz: strict timeout, host recovery, fresh race and stale submission rejection', async () => {
+        const g = await make(players, true, { openingDelayMs: 0, collectionMs: 1000 });
+        const { raceId } = await read(g.raceRef);
+        const first = { uid: 'player', operationId: 'one', reactionMs: 240, raceId };
+        const second = { uid: 'late', operationId: 'two', reactionMs: 150, raceId };
+        assert.equal(await actions.submitDirectBuzz(g.player, first), 'accepted');
+        await denied(actions.finalizeBuzz(g.host, raceId, 'host'));
+        const race = await read(g.raceRef);
+        assert.equal(race.collectionMs, 1000);
+        await sleep(Math.max(0, race.attempts.player.acceptedAt.toMillis() + 1050 - Date.now()));
+        assert.equal(await actions.submitDirectBuzz(g.late, { ...second, expired: () => true }), 'collection-closed');
+        assert.equal(await actions.finalizeBuzz(g.host, raceId, 'host'), true);
+        assert.equal(await actions.finalizeBuzz(g.host, raceId, 'host'), false);
+        await actions.updateRoom(g.host, { buzzedPlayerId: null, buzzTimestamp: null, buzzAttempts: {}, incorrectBuzzedIds: ['player'],
+            history: [event('answer_incorrect', 'host', { playerId: 'player', questionId: 'q1', points: -100 })] });
+        const fresh = await read(g.raceRef);
+        assert.notEqual(fresh.raceId, raceId);
+        assert.equal(fresh.openingDelayMs, 0);
+        assert.equal(await actions.submitDirectBuzz(g.late, second), 'race-ended');
+        assert.equal(await actions.submitDirectBuzz(g.player, { ...first, raceId: fresh.raceId }), 'ineligible');
+        assert.equal(await actions.submitDirectBuzz(g.late, { ...second, raceId: fresh.raceId }), 'accepted');
+        assert.equal(await actions.finalizeBuzz(g.host, fresh.raceId, 'host'), true);
+        assert.equal((await read(g.host)).buzzedPlayerId, 'late');
+    });
+    for (const count of [2, 10, 30]) await check('direct buzz: ' + count + ' simultaneous presses', async () => {
+        const roster = { ...players };
+        const clients = [['player', playerDb], ['late', lateDb]];
+        for (let i = 2; i < count; i++) {
+            const uid = 'direct' + i;
+            roster[uid] = { name: uid, score: 0, isHost: false };
+            clients.push([uid, client(uid)]);
+        }
+        const previous = await make(roster);
+        const previousId = await unlock(previous);
+        const baselineStart = performance.now();
+        const baseline = await Promise.all(clients.map(async ([uid, db], i) => {
+            const outcome = await actions.submitBuzz(roomRef(db, previous.id), previousId, uid, 3000 - i, uid);
+            return { outcome, ms: performance.now() - baselineStart };
+        }));
+        const accepted = baseline.filter(item => item.outcome === 'accepted').map(item => item.ms).sort((a,b) => a-b);
+        assert.ok(accepted.length && baseline.every(item => ['accepted', 'collection-closed'].includes(item.outcome)));
+        console.log('V1 confirmed/total, ms (median/p95)', accepted.length, count,
+            accepted[Math.ceil(accepted.length / 2) - 1], accepted[Math.ceil(accepted.length * .95) - 1]);
+        const g = await make(roster, true, { openingDelayMs: 2000, collectionMs: 2000 });
+        const race = await read(g.raceRef);
+        assert.equal(race.openingDelayMs, 2000);
+        assert.equal(race.collectionMs, 2000);
+        await denied(updateDoc(g.host, { buzzSettings: { openingDelayMs: 0, collectionMs: 1000 } }));
+        await actions.reportEarlyBuzz(g.player, race, 'player', 'player');
+        await denied(actions.reportEarlyBuzz(g.player, race, 'player', 'player'));
+        const raceId = await unlock(g);
+        const start = performance.now();
+        const submit = ([uid, db], i) => actions.submitDirectBuzz(roomRef(db, g.id),
+            { raceId, uid, reactionMs: 3000 - i, operationId: uid });
+        const times = await Promise.all(clients.map(async (entry, i) => {
+            assert.equal(await submit(entry, i), 'accepted');
+            return performance.now() - start;
+        }));
+        times.sort((a,b) => a-b);
+        console.log('Direct Buzz ms (median/p95)', count, times[Math.ceil(count/2)-1], times[Math.ceil(count*.95)-1]);
+        const saved = await read(g.raceRef);
+        assert.equal(new Set(saved.submissionOrder).size, count);
+        assert.equal(Object.keys(saved.attempts).length, count);
+        assert.equal(await submit(clients[0], 0), 'accepted');
+        assert.ok(await actions.finalizeBuzz(g.host, raceId, 'host'));
+        assert.equal((await read(g.host)).buzzedPlayerId, clients.at(-1)[0]);
+        const summary = await read(doc(g.host, 'recap', 'summary'));
+        assert.equal(summary.players.player.early, 1);
+        assert.equal(summary.players.player.buzzes, 2);
+    });
     let game;
     await check('buzzer: server opening, immutable marker, eligibility and direct-write protection', async () => {
         game = await make();

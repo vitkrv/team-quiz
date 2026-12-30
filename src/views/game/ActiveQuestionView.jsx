@@ -6,6 +6,7 @@ import MinigameQuestion from '../../components/MinigameQuestion';
 import { getPackTheme } from '../../utils/packTheme';
 import { getRoundCategories } from '../../utils/packRounds';
 import { pruneSurprisePointValues } from '../../utils/surprisePoints';
+import useDirectBuzzer from '../../hooks/useDirectBuzzer';
 import useBuzzer from '../../hooks/useBuzzer';
 import useSurpriseWheel from '../../hooks/useSurpriseWheel';
 import { WHEEL_ANIMATION_MS, wheelEasing } from '../../utils/wheelPolicy';
@@ -278,9 +279,14 @@ function SpaceBuzzHandler({ enabled, onBuzz }) {
 
 export default function ActiveQuestionView({ room, roomCode, roomRef, user, isHost, isSpectator = false, serverNow = Date.now, clockSyncKey = 0, resumedQuestion = false, clockQuality = {}, buzzPulse = false }) {
     const { t, language } = useLanguage();
-    const buzzer = useBuzzer({ room, roomRef, uid: user.uid, isHost, isSpectator, serverNow, resumedQuestion, clockSyncKey });
+    const legacyBuzzer = useBuzzer({ room, roomRef, uid: user.uid, isHost, isSpectator, serverNow, resumedQuestion, clockSyncKey });
+    const [visibleQuestion, setVisibleQuestion] = useState(null);
+    const isEntranceContentVisible = visibleQuestion === room.activeQuestionId;
+    const directBuzzer = useDirectBuzzer({ room, roomRef, uid: user.uid, isHost, isSpectator,
+        visible: isEntranceContentVisible || window.matchMedia('(prefers-reduced-motion: reduce)').matches });
+    const buzzer = room.buzzerPolicyVersion === 2 ? directBuzzer : legacyBuzzer;
     const earlyBuzzDelayStorageKey = `cortex-rush:early-buzz:${roomCode || 'room'}:${room.activeQuestionId || 'question'}:${user.uid}`;
-    const [buzzUnlockNow, setBuzzUnlockNow] = useState(() => serverNow());
+    const [buzzUnlockNow, setBuzzUnlockNow] = useState(() => directBuzzer.enabled ? 0 : serverNow());
     const [earlyBuzzDelayUnlockAt, setEarlyBuzzDelayUnlockAt] = useState(() => getStoredEarlyBuzzUnlockAt(earlyBuzzDelayStorageKey));
     const [isRolling, setIsRolling] = useState(false);
     const [wheelStartError, setWheelStartError] = useState(false);
@@ -294,11 +300,10 @@ export default function ActiveQuestionView({ room, roomCode, roomRef, user, isHo
     const hostMediaController = useRef(null);
     const [mediaActionError, setMediaActionError] = useState('');
     useEffect(() => { setMediaStopReached(null); setMediaActionError(''); }, [room.activeQuestionId]);
-    const [isEntranceContentVisible, setIsEntranceContentVisible] = useState(false);
     const [earlyBuzzNoticeQuestionId, setEarlyBuzzNoticeQuestionId] = useState(null);
     const [lateBuzzNotice, setLateBuzzNotice] = useState(null);
     const shownBuzzRace = useRef(null);
-    const buzzUnlockAt = Number(room.buzzUnlockAt) || 0;
+    const buzzUnlockAt = directBuzzer.enabled ? 0 : Number(room.buzzUnlockAt) || 0;
     const effectiveBuzzUnlockAt = Math.max(buzzUnlockAt, earlyBuzzDelayUnlockAt);
 
     // Find the active question data
@@ -332,22 +337,22 @@ export default function ActiveQuestionView({ room, roomCode, roomRef, user, isHo
     );
 
     useEffect(() => {
-        setIsEntranceContentVisible(false);
+        setVisibleQuestion(null);
         setEarlyBuzzNoticeQuestionId(null);
         setLateBuzzNotice(null);
-        const storedUnlockAt = getStoredEarlyBuzzUnlockAt(earlyBuzzDelayStorageKey);
-        if (storedUnlockAt > serverNow()) {
+        const storedUnlockAt = !directBuzzer.enabled && getStoredEarlyBuzzUnlockAt(earlyBuzzDelayStorageKey);
+        if (storedUnlockAt && storedUnlockAt > serverNow()) {
             setEarlyBuzzDelayUnlockAt(storedUnlockAt);
         } else {
             setEarlyBuzzDelayUnlockAt(0);
             clearStoredEarlyBuzzUnlockAt(earlyBuzzDelayStorageKey);
         }
         const timeoutId = window.setTimeout(() => {
-            setIsEntranceContentVisible(true);
+            setVisibleQuestion(room.activeQuestionId);
         }, ACTIVE_QUESTION_ENTRANCE_MS);
 
         return () => window.clearTimeout(timeoutId);
-    }, [earlyBuzzDelayStorageKey, room.activeQuestionId, serverNow]);
+    }, [directBuzzer.enabled, earlyBuzzDelayStorageKey, room.activeQuestionId, serverNow]);
 
     useEffect(() => {
         if (!lateBuzzNotice) return undefined;
@@ -357,6 +362,7 @@ export default function ActiveQuestionView({ room, roomCode, roomRef, user, isHo
     }, [lateBuzzNotice]);
 
     useEffect(() => {
+        if (directBuzzer.enabled) return undefined;
         if (!room.activeQuestionId || !effectiveBuzzUnlockAt || room.buzzedPlayerId || room.answerRevealed) {
             setBuzzUnlockNow(serverNow());
             return undefined;
@@ -370,7 +376,7 @@ export default function ActiveQuestionView({ room, roomCode, roomRef, user, isHo
 
         const timeoutId = window.setTimeout(() => setBuzzUnlockNow(Math.max(serverNow(), effectiveBuzzUnlockAt)), remainingMs);
         return () => window.clearTimeout(timeoutId);
-    }, [clockSyncKey, effectiveBuzzUnlockAt, room.activeQuestionId, room.answerRevealed, room.buzzedPlayerId, serverNow]);
+    }, [directBuzzer.enabled, clockSyncKey, effectiveBuzzUnlockAt, room.activeQuestionId, room.answerRevealed, room.buzzedPlayerId, serverNow]);
 
     useEffect(() => {
         if (!activeQ?.answerMedia) return;
@@ -856,7 +862,7 @@ export default function ActiveQuestionView({ room, roomCode, roomRef, user, isHo
                     {buzzer.error === 'buzzNotAccepted' && canIBuzz && !buzzer.waitingForHost ? <p>{t('buzzRetryAvailable')}</p> : null}
                     {buzzer.error === 'buzzSyncFailed' && <button type="button" onClick={buzzer.reconnect}
                         className="mt-2 rounded border border-amber-300/50 px-3 py-1 text-amber-100">{t('roomSyncReconnect')}</button>}
-                    {!buzzer.online ? <p>{t('buzzOffline')}</p> : !clockQuality.ready ? <p>{t('buzzClockSyncing')}</p>
+                    {!buzzer.online ? <p>{t('buzzOffline')}</p> : room.buzzerPolicyVersion === 2 ? null : !clockQuality.ready ? <p>{t('buzzClockSyncing')}</p>
                         : Date.now() - clockQuality.lastSyncedAt > 6 * 60 * 1000 ? <p>{t('buzzClockStale')}</p>
                         : clockQuality.roundTripMs > 750 ? <p>{t('buzzConnectionSlow')}</p> : null}
                 </div>

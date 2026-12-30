@@ -462,7 +462,7 @@ outcomes, delayed acknowledgments after resolution, deadline rejection without s
 and recovery that preserves genuine write/read failures. These non-browser checks run only
 through `scripts/verify-game-storage.mjs`, including the actual action modules and checked-in rules.
 
-Browser verification for the Buzz flow uses this checklist, requiring an explicit
+Browser verification for the existing v1 Buzz flow uses this checklist, requiring an explicit
 browser-testing request for agent execution. Use a host and two contestants; record the
 language, device/viewport, steps, and observed behavior:
 
@@ -638,9 +638,15 @@ After this removal, ESLint, the production build, and all 22 Emulator scenario
 groups passed again. The existing Vite large-chunk warning remains. No deployment
 or production-data cleanup was performed.
 
+## Buzzer policy v2
+
+Run the full isolated storage command above. Direct Buzz cases cover host-only lobby settings in both modes, Standard timing without early penalties, invalid increments, strict timeout, stale races, early resolution, background statistics and simultaneous writes from 2, 10 and 30 clients. Review every outcome and the printed local latency figures. Emulator latency is not a production estimate.
+
+Run `node scripts/verify-client-performance.mjs` for local reaction timing. With explicit browser authorization, check English and Ukrainian on mobile and desktop. Test both lobby roles, switching scoring modes without losing custom settings, Save and Cancel, keyboard focus, touch and Space, zero lock, penalties, wrong answers, refresh, disconnect and the resulting history and awards.
+
 ## Buzzer policy v1
 
-The same command also runs `scripts/verify-buzzer.mjs` against the checked-in rules and real action modules. New rooms are asserted to have the immutable policy marker. The original storage/recap fixtures explicitly remove that marker using the isolated seed identity, preserving compatibility coverage for rooms created before this policy.
+The same command also runs `scripts/verify-buzzer.mjs` against the checked-in rules and real action modules. New rooms use v2. The v1 fixtures set the older marker with the isolated seed identity before starting. The original storage/recap fixtures explicitly remove that marker using the isolated seed identity, preserving compatibility coverage for rooms created before this policy.
 
 The buzzer checks cover local-clock restoration, server-stamped opening, reordered arrivals, fixed penalties, immutable/idempotent submissions, strict deadline rejection, duplicate host finalization, exact ties, host-only history, wrong-answer reopening, cancellation, surprise exclusion, forged writes, and recap integration. Twenty clients submit concurrently against the real two-second window; contention can legitimately exclude late commits. A separate seeded 20-accepted-attempt fixture verifies maximum-size atomic finalization and rule access limits, without claiming that every contended request must arrive within two seconds.
 

@@ -1,11 +1,11 @@
-import { FieldPath, getDocFromServer, runTransaction, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { arrayUnion, doc, increment, writeBatch, FieldPath, getDocFromServer, runTransaction, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { buzzerRef } from './buzzerState';
-import { updateRoomInTransaction } from './gameStorage';
+import { appendHistory, updateRoomInTransaction } from './gameStorage';
 import { createHistoryItem } from './gameActions';
 import { collectionDeadline, EARLY_BUZZ_DELAY_MS, personalUnlockAt, rankBuzzAttempts } from '../utils/buzzerPolicy';
 
 function eligible(room, race, raceId, uid) {
-    return room?.buzzerPolicyVersion === 1 && room.status === 'playing' && !room.answerRevealed
+    return [1, 2].includes(room?.buzzerPolicyVersion) && room.status === 'playing' && !room.answerRevealed
         && !room.buzzedPlayerId && room.buzzerRoundId === raceId && race?.raceId === raceId
         && race.questionId === room.activeQuestionId && room.players[uid]?.isHost === false
         && !(room.incorrectBuzzedIds || []).includes(uid);
@@ -107,6 +107,36 @@ export async function submitBuzz(roomRef, raceId, uid, reactionMs, operationId, 
     return submit();
 }
 
+export async function submitDirectBuzz(roomRef, submission) {
+    const { raceId, uid, operationId, reactionMs } = submission;
+    try {
+        await updateDoc(buzzerRef(roomRef), new FieldPath('raceId'), raceId,
+            new FieldPath('phase'), 'collecting', new FieldPath('submissionOrder'), arrayUnion(uid),
+            new FieldPath('attempts', uid), { playerId: uid, reactionMs, operationId, acceptedAt: serverTimestamp() });
+        return 'accepted';
+    } catch (error) {
+        const [room, race] = await Promise.all([getDocFromServer(roomRef), getDocFromServer(buzzerRef(roomRef))]);
+        const result = submissionOutcome(room.data(), race.data(), submission);
+        if (result) return result;
+        if (error.code === 'permission-denied' && race.data().phase === 'collecting'
+            && !race.metadata.hasPendingWrites && submission.expired?.()) return 'collection-closed';
+        throw error;
+    }
+}
+
+export function reportEarlyBuzz(roomRef, race, uid, actorName) {
+    const batch = writeBatch(roomRef.firestore);
+    const id = 'early_' + race.raceId + '_' + uid;
+    appendHistory(batch, roomRef, [createHistoryItem({ id, type: 'player_buzzed_early', actorId: uid,
+        actorName, message: 'player_buzzed_early', details: { playerId: uid, actorName,
+            questionId: race.questionId, raceId: race.raceId } })]);
+    batch.update(doc(roomRef, 'recap', 'summary'), new FieldPath('sequence'), increment(1),
+        new FieldPath('lastEventId'), id, new FieldPath('players', uid, 'early'), increment(1),
+        new FieldPath('players', uid, 'buzzes'), increment(1),
+        new FieldPath('players', uid, 'lastEarlyQuestionId'), race.questionId);
+    return batch.commit();
+}
+
 export async function finalizeBuzz(roomRef, raceId, actorId) {
     return runTransaction(roomRef.firestore, async (tx) => {
         const room = (await tx.get(roomRef)).data();
@@ -127,7 +157,7 @@ export async function finalizeBuzz(roomRef, raceId, actorId) {
             actorId, actorName, message: index === 0 ? 'player_buzzed' : 'player_buzzed_late',
             details: { playerId: attempt.playerId, actorName: room.players[attempt.playerId].name,
                 playerName: room.players[winner.playerId].name, deltaMs: attempt.reactionMs - winner.reactionMs,
-                reactionMs: attempt.reactionMs, raceId, timingPolicy: 1 }
+                reactionMs: attempt.reactionMs, raceId, timingPolicy: room.buzzerPolicyVersion }
         }));
         await updateRoomInTransaction(tx, roomRef, room, {
             buzzedPlayerId: winner.playerId, buzzTimestamp: serverTimestamp(), buzzAttempts: attempts, history

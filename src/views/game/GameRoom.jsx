@@ -1,3 +1,4 @@
+import BuzzSettings from '../../components/BuzzSettings';
 import HostHint from '../../components/HostHint';
 import useGameMoments from '../../hooks/useGameMoments';
 import { soleLeader } from '../../utils/gameMoments';
@@ -161,7 +162,7 @@ const getBuzzDeltaLabel = (room, playerId, now) => {
     const attempt = room.buzzAttempts?.[playerId];
     if (attempt?.questionId !== room.activeQuestionId) return null;
 
-    const deltaMs = room.buzzerPolicyVersion === 1 ? attempt.deltaMs : Number(attempt.clickedAt) - room.buzzTimestamp;
+    const deltaMs = [1, 2].includes(room.buzzerPolicyVersion) ? attempt.deltaMs : Number(attempt.clickedAt) - room.buzzTimestamp;
     if (deltaMs <= 0 || deltaMs > LATE_BUZZ_WINDOW_MS) return null;
 
     return formatBuzzDelta(deltaMs);
@@ -602,7 +603,9 @@ function GameRoomContent({ room, roomCode, user, confirmation, onPrepareRoomExit
     const initialQuestion = useRef(room.activeQuestionId);
     const showResults = room.status === 'finished'
         || (isSpectator && showDefinedFinalResults && hasDefinedFinalResults(room));
-    const clockEnabled = !showResults && ['category_preview', 'playing', 'round_break'].includes(room.status);
+    const localBuzzActive = room.buzzerPolicyVersion === 2 && room.activeQuestionId && room.buzzerRoundId
+        && !room.buzzedPlayerId && !room.answerRevealed;
+    const clockEnabled = !localBuzzActive && !showResults && ['category_preview', 'playing', 'round_break'].includes(room.status);
     const { offsetMs, lastSyncedAt, serverNow, syncClock, ready, roundTripMs } = useServerClock(user.uid, { enabled: clockEnabled });
     const answerStartedAt = timestampMillis(room.buzzTimestamp);
     const now = useDeadlineClock(room.buzzedPlayerId && answerStartedAt && !room.answerRevealed
@@ -806,6 +809,8 @@ function GameRoomContent({ room, roomCode, user, confirmation, onPrepareRoomExit
                             <span className="absolute left-1 h-5 w-5 rounded-full bg-white transition-transform peer-checked:translate-x-5 peer-disabled:opacity-80" />
                         </span>
                     </label>
+                    {room.buzzerPolicyVersion === 2 && <BuzzSettings room={room} isHost={isHost && !isStarting} t={t}
+                        onSave={buzzSettings => updateRoom(roomRef, { buzzSettings })} />}
                 </div>
 
                 <div className="w-full max-w-2xl bg-slate-800/50 theme-surface p-6 rounded-2xl border border-slate-700 theme-border backdrop-blur-sm">

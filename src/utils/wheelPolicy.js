@@ -5,7 +5,7 @@ export const hasPendingSurpriseAward = (room) => Boolean(
 );
 
 export const isCurrentGame = (room) => room.dataVersion === 2
-    && room.recapVersion === 1 && room.buzzerPolicyVersion === 1;
+    && room.recapVersion === 1 && [1, 2].includes(room.buzzerPolicyVersion);
 
 // Evaluate the existing CSS cubic-bezier(0.12, 0.72, 0.16, 1) at shared elapsed time.
 export function wheelEasing(progress) {

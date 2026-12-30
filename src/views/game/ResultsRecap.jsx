@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Award, CheckCircle, XCircle, MousePointerClick, Timer, Clock, Zap, Target, Flame, ChevronDown } from 'lucide-react';
 import { useLanguage } from '../../useLanguage';
 import useGameRecap from '../../hooks/useGameRecap';
+import { effectiveBuzzSettings } from '../../utils/buzzerPolicy';
 import { getAchievements } from '../../utils/achievements';
 import PlayersScoreProgression from './PlayersScoreProgression';
 
@@ -48,7 +49,7 @@ export default function ResultsRecap({ room, gameId, playerEntries }) {
                     </div>)}</div>
                 </article>;
             })}</div>
-            <p className="text-xs text-slate-400 theme-muted mt-4">{t(room.buzzerPolicyVersion === 1 ? 'recapReactionTimingNote' : 'recapTimingNote')}</p>
+            <p className="text-xs text-slate-400 theme-muted mt-4">{room.buzzerPolicyVersion === 2 ? t('directTimingNote', { seconds: number(effectiveBuzzSettings(room).collectionMs / 1000) }) : t(room.buzzerPolicyVersion === 1 ? 'recapReactionTimingNote' : 'recapTimingNote')}</p>
         </section>
         <section className={panel}>
             <h3 className="text-xl font-bold mb-4">{t('recapAllProgression')}</h3>

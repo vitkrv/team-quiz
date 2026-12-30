@@ -1,10 +1,28 @@
 # How the Buzz winner is determined
 
-The winner is the eligible contestant with the **smallest reported local reaction duration among accepted submissions**. The first Firestore commit starts a two-second collection window. The host finalizes the result after that window closes.
+## Current policy (v2)
+
+New rooms use `buzzerPolicyVersion: 2`. The host can change the initial lock (0–5 seconds) and collection window (1–5 seconds) in the lobby for both Standard and Competitive games. Both timers default to two seconds and use half-second steps. Switching modes preserves the settings. Only Competitive mode applies early-press penalties. Contestants see the active values as text.
+
+Each device measures reaction time from the normal local unlock. The first accepted press starts the Firestore deadline. The host resolves immediately once every remaining contestant has submitted, or after the deadline. Penalties delay input without resetting reaction time. Older rooms keep their original behavior.
+
+![Reaction time includes the full early penalty](diagrams/buzzer-v2-timing.svg)
+
+| Local time | What happens |
+| --- | --- |
+| 0 s | The question appears. |
+| 1 s | An early press triggers a local penalty. |
+| 2 s | Normal unlock starts reaction timing. |
+| 4.5 s | The penalty ends without resetting reaction time. |
+| 4.7 s | A valid press now reports 2,700 ms if collection is still open. |
+
+The [direct Buzz hook](../src/hooks/useDirectBuzzer.js) sends one update with the player’s entry and ID. The first ID anchors the deadline. The smallest accepted duration wins, with ties broken by acceptance time then player ID. A wrong answer creates a new race. An outstanding penalty still delays input while timing starts from the new race.
+
+## Existing v1 races and diagrams
 
 These diagrams describe ordinary questions in rooms with `buzzerPolicyVersion: 1`. Existing rooms without that policy keep their previous behavior. Surprise questions use their separate contestant-selection flow.
 
-## Selection flow
+### Selection flow
 
 ![Dark-themed flow diagram of buzzer eligibility, local reaction capture, collection, ranking, and host finalization](diagrams/buzzer-winner-flow.svg)
 

@@ -87,7 +87,7 @@ try {
         buzzTimestamp: null, buzzUnlockAt: 0, buzzAttempts: {}, incorrectBuzzedIds: [],
         history: [event('room_created')]
         });
-        assert.equal((await getDocFromServer(roomRef(hostDb, id))).data().buzzerPolicyVersion, 1);
+        assert.equal((await getDocFromServer(roomRef(hostDb, id))).data().buzzerPolicyVersion, 2);
         // Keep the pre-policy scenarios as explicit compatibility coverage.
         await updateDoc(roomRef(seedDb, id), { buzzerPolicyVersion: deleteField(), buzzerRoundId: deleteField() });
         return id;

@@ -11,7 +11,7 @@ Question packs are owner-only by default. Authors can mark a pack as available t
 - Host-led rooms for up to 30 contestants plus the host, with six-digit invitations, remembered rooms, and spectator support after play starts.
 - Category previews, a shared question board, contestant question suggestions, and host judging/reveal controls. Questions use Buzz by default or optional text answers for all contestants; the host judges every answer. The app does not automatically evaluate answers or provide voice chat.
 - Text Answer questions can embed an [HTML minigame](docs/minigame-author-guide.md) and automatically submit its result for host judging.
-- Standard scoring or optional True Competitive Mode with wrong-answer deductions and early-buzz delays. New rooms allow buzzing throughout a two-second collection window and rank device-reported local reaction times; accepted losing presses retain personal reaction-gap feedback.
+- Standard scoring or optional True Competitive Mode with wrong-answer deductions and early-buzz delays. New rooms allow buzzing during a configurable collection window and rank device-reported local reaction times; accepted losing presses retain personal reaction-gap feedback.
 - Surprise questions with animated contestant selection and wheel or hidden-table scoring; host score adjustments and paginated game history.
 - Rock-paper-scissors side matches and final top-score tie-breakers, plus shareable results that exclude the host from contestant standings.
 - Live buzz, judgment, score, rank, round and winner effects with reduced-motion support.
@@ -207,7 +207,7 @@ storage validation command to include the recap/achievement scenarios.
 
 `Missing or insufficient permissions` means Firestore Security Rules are still denying the write. Deploy `firestore.rules` to the same Firebase project used by `.env.local`, then retry saving the pack.
 
-## Buzzer policy v1
+## Buzzer policy v2
 
 Concurrent submissions update only their own contestant entry. Competing opening
 requests recover against the first accepted server timestamp without replacing
@@ -219,7 +219,9 @@ Normal idle probing costs up to two room reads per minute per client and no
 document writes; recovery listeners and rule reads can add cost. See the
 [validation checklist](docs/game-storage-validation.md#playback-buzzer-concurrency-and-room-recovery).
 
-New rooms use `buzzerPolicyVersion: 1` and a bounded `rooms/{gameId}/buzzer/current` document. The first server-committed submission starts a two-second collection window. Eligible players can still press Buzz or Space during collection. A delayed client keeps a one-second local opportunity from its enabled-button render, ending immediately when a winner is announced; refresh restores the existing timing instead of restarting it. This local grace does not extend server acceptance: presses committed after the deadline receive neutral too-late feedback and cannot change the result. Genuine save failures receive connection/error feedback separately. The host resolves accepted submissions by reported local reaction duration, then server acceptance timestamp and player ID. Device measurements and host ranking are trusted; there is no new backend service or latency estimate. Shared penalties apply to button and Space, and the answer countdown begins only when the winner is finalized. Existing rooms keep their previous policy.
+New rooms use `buzzerPolicyVersion: 2`. The host can change the initial lock (0–5 seconds) and collection window (1–5 seconds) in the lobby for both Standard and Competitive games. Both timers default to two seconds and use half-second steps. Switching modes preserves the settings. Only Competitive mode applies early-press penalties. Contestants see the active values as text.
+
+Each device measures reaction time from the normal local unlock. The first accepted press starts the Firestore deadline. The host resolves immediately once every remaining contestant has submitted, or after the deadline. Penalties delay input without resetting reaction time. Older rooms keep their original behavior.
 
 Rules and frontend require a coordinated release; older clients must reload before creating new rooms. No migration or new indexes are required. The existing storage verification command also runs `scripts/verify-buzzer.mjs`. See the [gameplay reference](docs/gameplay-reference.md#4-ordinary-question-sequence) for refresh, penalties, deadlines, and host recovery.
 

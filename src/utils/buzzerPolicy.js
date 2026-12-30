@@ -1,4 +1,4 @@
-export const BUZZER_POLICY_VERSION = 1;
+export const BUZZER_POLICY_VERSION = 2;
 export const BUZZ_OPEN_DELAY_MS = 2000;
 export const BUZZ_COLLECTION_MS = 2000;
 export const BUZZ_LOCAL_GRACE_MS = 1000;
@@ -47,3 +47,11 @@ export const rankBuzzAttempts = (attempts) => Object.values(attempts).sort((a, b
     || timestampMillis(a.acceptedAt) - timestampMillis(b.acceptedAt)
     || (a.playerId < b.playerId ? -1 : a.playerId > b.playerId ? 1 : 0)
 ));
+
+export const DEFAULT_BUZZ_SETTINGS = { openingDelayMs: BUZZ_OPEN_DELAY_MS, collectionMs: BUZZ_COLLECTION_MS };
+export const effectiveBuzzSettings = room => room.buzzSettings ?? DEFAULT_BUZZ_SETTINGS;
+export function allSubmitted(room, race) {
+    const players = Object.keys(room.players).filter(id => room.players[id].isHost === false
+        && !(room.incorrectBuzzedIds || []).includes(id));
+    return players.length > 0 && players.every(id => Boolean(race.attempts[id]));
+}

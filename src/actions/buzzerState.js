@@ -1,13 +1,13 @@
 import { getRoundCategories } from '../utils/packRounds';
 import { doc, serverTimestamp } from 'firebase/firestore';
 import { generateId } from '../utils/ids';
-import { BUZZ_OPEN_DELAY_MS } from '../utils/buzzerPolicy';
+import { BUZZ_OPEN_DELAY_MS, effectiveBuzzSettings } from '../utils/buzzerPolicy';
 
 export const buzzerRef = (roomRef) => doc(roomRef, 'buzzer', 'current');
 
 // Prepare all reads before the storage/recap helpers begin writing.
 export async function prepareBuzzerLifecycle(transaction, roomRef, room, update, readPack) {
-    if (room.buzzerPolicyVersion !== 1) return () => {};
+    if (![1, 2].includes(room.buzzerPolicyVersion)) return () => {};
     const newQuestion = update.activeQuestionId && update.activeQuestionId !== room.activeQuestionId;
     const reopen = update.history?.some((event) => event.type === 'answer_incorrect');
     const cancel = update.status === 'finished' || update.answerRevealed === true
@@ -31,6 +31,13 @@ export async function prepareBuzzerLifecycle(transaction, roomRef, room, update,
     }
     const raceId = generateId();
     update.buzzerRoundId = raceId;
+    if (room.buzzerPolicyVersion === 2) {
+        const { openingDelayMs, collectionMs } = effectiveBuzzSettings(room);
+        return () => transaction.set(ref, {
+            raceId, questionId, categoryIndex, questionIndex, phase: 'open', openedAt: serverTimestamp(),
+            openingDelayMs: reopen ? 0 : openingDelayMs, collectionMs, attempts: {}, submissionOrder: []
+        });
+    }
     return () => transaction.set(ref, {
         raceId, questionId, categoryIndex, questionIndex, phase: 'open',
         openedAt: serverTimestamp(), openingDelayMs: reopen ? 0 : BUZZ_OPEN_DELAY_MS,
