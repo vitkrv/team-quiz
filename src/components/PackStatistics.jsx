@@ -1,5 +1,4 @@
 import { ArrowRight, Heart, Play, Trophy } from 'lucide-react';
-import { useGameStats } from '../hooks/usePackStats';
 import { useLanguage } from '../useLanguage';
 
 function formatPackScore(score) {
@@ -19,14 +18,12 @@ export function PackNumbers({ data, variant = 'card' }) {
     if (!data) return null;
     const spacing = variant === 'preview' ? 'mt-3 border-t border-slate-700 pt-3' : 'mb-3 mt-1';
     return <div className={spacing + ' flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-semibold'}>
-        {variant !== 'lobby' && <>
-            <span className="inline-flex items-center gap-1.5 text-slate-300">
-                <Play size={14} aria-hidden /> {t('statsPlays', { count: data.plays })}
-            </span>
-            {data.likes > 0 && <span className="inline-flex items-center gap-1.5 text-rose-300">
-                <Heart size={14} aria-hidden /> {t('statsLikes', { count: data.likes })}
-            </span>}
-        </>}
+        <span className="inline-flex items-center gap-1.5 text-slate-300">
+            <Play size={14} aria-hidden /> {t('statsPlays', { count: data.plays })}
+        </span>
+        {data.likes > 0 && <span className="inline-flex items-center gap-1.5 text-rose-300">
+            <Heart size={14} aria-hidden /> {t('statsLikes', { count: data.likes })}
+        </span>}
         <span className="inline-flex w-full min-w-0 items-center gap-1.5 text-slate-300">
             <Trophy className="shrink-0 text-amber-300" size={15} aria-hidden />
             {data.record ? <span className="min-w-0 break-words">
@@ -35,13 +32,6 @@ export function PackNumbers({ data, variant = 'card' }) {
             </span> : t('noPackRecord')}
         </span>
     </div>;
-}
-
-export function LobbyRecord({ gameId }) {
-    const stats = useGameStats(gameId, 'lobby');
-    if (stats.failed) return <StatsRetry retry={stats.retry} />;
-    return stats.data && Object.hasOwn(stats.data, 'record')
-        ? <div className="mx-auto mt-3 w-fit"><PackNumbers data={stats.data} variant="lobby" /></div> : null;
 }
 
 export function RecordPanel({ record, live }) {

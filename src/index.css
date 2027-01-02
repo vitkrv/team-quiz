@@ -751,13 +751,19 @@ input {
 .rush-buzz { outline: 2px solid #fcd34d; outline-offset: 2px; }
 .rush-winner { background: radial-gradient(ellipse at center, #fbbf2426, transparent 70%); }
 .rush-confetti { display: none; }
-.rush-personal { transform: translateY(30cqh); }
+.rush-personal {
+    padding: .75em 2.25em;
+    font-size: clamp(1.25rem, 6.5cqw, 2.25rem);
+    line-height: 1;
+    text-shadow: 0 1px 3px #0009;
+    background: radial-gradient(ellipse closest-side,
+        #0f172aeb 30%, #0f172ac4 48%, #0f172a75 65%, #0f172a24 83%, transparent);
+    transform: translateY(30cqh);
+}
 @keyframes rush-personal-rise {
-    0% { opacity: 0; transform: translateY(50cqh) scale(.8); }
-    14% { opacity: 1; transform: translateY(43cqh) scale(1.05); }
-    32% { transform: translateY(39cqh); }
-    72% { opacity: 1; }
-    100% { opacity: 0; transform: translateY(25cqh) scale(.94); }
+    0% { opacity: 0; transform: translateY(44cqh); }
+    15%, 70% { opacity: 1; }
+    100% { opacity: 0; transform: translateY(25cqh); }
 }
 @keyframes rush-score-tint {
     0%, 28% { opacity: 1; }

@@ -39,7 +39,7 @@ export function useGameStats(gameId, mode, packId, confirmed = true) {
     useEffect(() => {
         if (!ready) return;
         setStarted(path);
-        if (mode !== 'lobby') invalidatePackStats(packId);
+        invalidatePackStats(packId);
         const controller = new AbortController();
         active.current = controller;
         const { signal } = controller;
@@ -71,7 +71,7 @@ export function useGameStats(gameId, mode, packId, confirmed = true) {
                 // The finish may have committed even if its response failed. Read the receipt.
                 if (notifyHostFinish) retryFinish = polls === 0 && (!error.status || error.status >= 500 || error.status === 409);
                 notifyHostFinish = false;
-                if (mode !== 'lobby' && failures < 4) {
+                if (failures < 4) {
                     timer = setTimeout(load, 600 * (2 ** failures));
                     failures++;
                 } else setState({ mode, path, failed: true });

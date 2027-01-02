@@ -61,7 +61,7 @@ export const HistoryMessage = ({ item, t }) => {
         case 'surprise_wheel_scored':
             return <><PlayerName>{details.playerName || t('playerFallback')}</PlayerName> {t('recapWheelScored')} <PointValue value={details.points} showSign /></>;
         case 'score_reverted':
-            return <><PlayerName>{details.playerName || t('playerFallback')}</PlayerName> <span className="break-all">{t('scoreHistoryReverted', { eventId: details.revertsEventId })}</span> <PointValue value={details.delta} showSign /> → {details.nextScore}</>;
+            return <><PlayerName>{details.playerName || t('playerFallback')}</PlayerName> · {t('scoreHistoryReverted')} · <PointValue value={details.delta} showSign /> → {details.nextScore}</>;
         case 'score_adjusted':
             return <><PlayerName>{details.playerName || t('playerFallback')}</PlayerName> {t('historyViewScore')} <PointValue value={details.delta} showSign /> → {details.nextScore}</>;
         case 'score_set':

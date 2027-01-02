@@ -74,7 +74,7 @@ Release the updated Firestore rules before the frontend. Hosts should reload bef
 
 ## Pack statistics
 
-Set `VITE_PACK_STATS_ENDPOINT` to the base URL of the [pack statistics Worker](pack-stats-worker/README.md) to enable discovery, lobby records and post-game likes. Leave it empty to run without this service. It has separate credentials and deployment from ImageKit. The Worker and import use `jose` for authentication.
+Set `VITE_PACK_STATS_ENDPOINT` to the base URL of the [pack statistics Worker](pack-stats-worker/README.md) to enable discovery, pack records and post-game likes. Leave it empty to run without this service. It has separate credentials and deployment from ImageKit. The Worker and import use `jose` for authentication.
 
 During `npm run dev`, Vite forwards `/api/stats/v1/...` to the configured Worker. Include the exact local origin (for example `http://localhost:5173`) in the Worker's `ALLOWED_ORIGINS`. Vite supplies the local origin when missing. Restart Vite after changing the endpoint. Preview and production builds use the Worker directly. Local likes and game finishes still write to the configured service.
 

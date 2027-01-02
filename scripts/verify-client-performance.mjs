@@ -622,13 +622,31 @@ await check('leaderboard: animate only the score, cancel frames on reset and res
     } finally { h.dispose(); delete globalThis.__scoreTest; }
 });
 
+await check('score reversals: show the change and total without internal event IDs', async () => {
+    globalThis.__historyJsx = jsxRuntime;
+    try {
+        const { HistoryMessage } = await bundleHook('src/components/historyMessage.jsx', {
+            'react/jsx-runtime': 'export const { jsx, jsxs, Fragment } = globalThis.__historyJsx;'
+        });
+        const { translate } = await bundleHook('src/i18n.jsx', {});
+        const item = { type: 'score_reverted', details: {
+            playerName: 'Alex', revertsEventId: 'score_edit_123', delta: -100, nextScore: 0
+        } };
+        for (const language of ['en', 'uk']) {
+            const t = (key, params) => translate(language, key, params);
+            const html = renderToStaticMarkup(jsxRuntime.jsx(HistoryMessage, { item, t }));
+            assert.doesNotMatch(html, /score_edit_123|\{eventId\}/);
+            assert.match(html, /Alex.*-100<\/span> → 0/);
+        }
+    } finally { delete globalThis.__historyJsx; }
+});
+
 await check('pack summaries: preview-only nickname, zero likes, zero score and missing record', async () => {
     globalThis.__packJsx = jsxRuntime;
     try {
         const { PackNumbers } = await bundleHook('src/components/PackStatistics.jsx', {
             'react/jsx-runtime': 'export const { jsx, jsxs, Fragment } = globalThis.__packJsx;',
             'lucide-react': 'export const Heart = () => "heart-icon", ArrowRight = () => null, Play = ArrowRight, Trophy = ArrowRight;',
-            '../hooks/usePackStats': 'export const useGameStats = () => ({});',
             '../useLanguage': 'export const useLanguage = () => ({ t: (key, args) => key + (args?.score ?? args?.count ?? "") });'
         });
         const render = (variant, likes, record = { score: 0, name: 'Champion' }) =>
@@ -644,7 +662,6 @@ await check('pack summaries: preview-only nickname, zero likes, zero score and m
         assert.ok(render('card', 0, { score: 37590 }).includes('scorePts37\u00a0590'));
         assert.ok(render('preview', 1, { score: -1234567 }).includes('scorePts-1\u00a0234\u00a0567'));
         assert.doesNotMatch(render('card', 1), /Champion/);
-        assert.doesNotMatch(render('lobby', 1), /Champion|statsLikes|statsPlays/);
     } finally { delete globalThis.__packJsx; }
 });
 

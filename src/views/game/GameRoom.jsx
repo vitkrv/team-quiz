@@ -3,7 +3,6 @@ import HostHint from '../../components/HostHint';
 import useGameMoments from '../../hooks/useGameMoments';
 import { soleLeader } from '../../utils/gameMoments';
 import { LeaderboardScore, PersonalPoints, PointsFlash } from '../../components/GameEffects';
-import { LobbyRecord } from '../../components/PackStatistics';
 import useDeadlineClock from '../../hooks/useDeadlineClock';
 import PlayerScoreDialog from '../../components/PlayerScoreDialog';
 import { HistoryMessage } from '../../components/historyMessage';
@@ -785,7 +784,6 @@ function GameRoomContent({ room, roomCode, user, confirmation, onPrepareRoomExit
                     <div className="text-lg font-bold text-blue-300">
                         <PackTitle pack={room.pack} iconClassName="text-xl" />
                     </div>
-                    <LobbyRecord gameId={roomCode} />
                 </div>
 
                 <div className="mb-6 w-full max-w-2xl rounded-2xl border border-slate-700 theme-border bg-slate-800/50 theme-surface p-6 backdrop-blur-sm">

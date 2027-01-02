@@ -32,8 +32,8 @@ export function PersonalPoints({ transition }) {
     const { t } = useLanguage();
     const gain = transition.delta > 0;
     return <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center overflow-hidden [container-type:size]">
-        <span role="status" className={'rush-personal rounded-full border px-7 py-3 text-3xl font-black tabular-nums shadow-xl md:px-10 md:py-4 md:text-5xl ' +
-            (gain ? 'border-emerald-300 bg-emerald-950/95 text-emerald-300' : 'border-red-300 bg-red-950/95 text-red-300')}>
+        <span role="status" className={'rush-personal whitespace-nowrap font-bold tabular-nums ' +
+            (gain ? 'text-emerald-300' : 'text-red-300')}>
             {t('scorePts', { score: (gain ? '+' : '') + transition.delta })}
         </span>
     </div>;
